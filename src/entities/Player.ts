@@ -140,7 +140,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private applyFormBody(id: FormId): void {
     const cfg = FORMS[id];
     const body = this.body as Phaser.Physics.Arcade.Body;
-    const prevBottom = body.bottom || this.y + 42;
+    const prevBottom = body.bottom || this.y + 56;
     this.setTexture(`form_${id}`, 0);
     body.setSize(cfg.width, cfg.height);
     body.setOffset((this.width - cfg.width) / 2, this.height - cfg.height);
@@ -322,8 +322,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.formId === 'human' && down && onGround) {
       if (!this.isCrouching) {
         this.isCrouching = true;
-        body.setSize(56, 48);
-        body.setOffset((this.width - 56) / 2, this.height - 48);
+        body.setSize(68, 48);
+        body.setOffset((this.width - 68) / 2, this.height - 48);
       }
     } else if (this.isCrouching) {
       const blockedByCeiling = this.hasCeilingAbove?.(this.x, body.bottom, FORMS.human.height);

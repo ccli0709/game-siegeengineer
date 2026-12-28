@@ -1,17 +1,19 @@
 import Phaser from 'phaser';
 import { SaveManager } from '../systems/SaveManager';
-import type { RunStats } from '../types/game';
+import type { RunStats, StageId } from '../types/game';
 
 export class ResultScene extends Phaser.Scene {
   private stats!: RunStats;
+  private stageId: StageId = 'stage1_office';
   private godMode = false;
 
   constructor() {
     super('ResultScene');
   }
 
-  init(data: { stats: RunStats; godMode?: boolean }): void {
+  init(data: { stats: RunStats; stageId?: StageId; godMode?: boolean }): void {
     this.stats = data.stats;
+    this.stageId = data.stageId ?? 'stage1_office';
     this.godMode = Boolean(import.meta.env.DEV && data.godMode);
   }
 
@@ -22,7 +24,9 @@ export class ResultScene extends Phaser.Scene {
     this.add.rectangle(width / 2, height / 2, width, height, 0x0f172a);
 
     const headline = this.stats.victory
-      ? '🎉 準時打卡下班！（第 1 關通關）'
+      ? this.stageId === 'stage1_office'
+        ? '🎉 第 1 關通關！準備前往廠區支援'
+        : '🏆 全廠區制霸！準時打卡下班！'
       : '💀 過勞送醫 / 系統崩潰';
     const headColor = this.stats.victory ? '#4ade80' : '#f87171';
 
@@ -53,8 +57,24 @@ export class ResultScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
+    if (this.stats.victory && this.stageId === 'stage1_office') {
+      const nextBtn = this.add
+        .text(width / 2, 405, '➡ 前往第 2 關：空汙嚴重廠區', {
+          fontSize: '21px',
+          fontStyle: 'bold',
+          color: '#ffffff',
+          backgroundColor: '#9333ea',
+          padding: { x: 22, y: 10 },
+        })
+        .setOrigin(0.5)
+        .setInteractive({ useHandCursor: true });
+      nextBtn.on('pointerdown', () =>
+        this.scene.start('GameScene', { stageId: 'stage2_plant', godMode: this.godMode })
+      );
+    }
+
     const retryBtn = this.add
-      .text(width / 2 - 120, 455, '🔄 再次加班', {
+      .text(width / 2 - 120, 465, '🔄 再次加班', {
         fontSize: '20px',
         fontStyle: 'bold',
         color: '#ffffff',
@@ -63,10 +83,12 @@ export class ResultScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setInteractive({ useHandCursor: true });
-    retryBtn.on('pointerdown', () => this.scene.start('GameScene', { godMode: this.godMode }));
+    retryBtn.on('pointerdown', () =>
+      this.scene.start('GameScene', { stageId: this.stageId, godMode: this.godMode })
+    );
 
     const titleBtn = this.add
-      .text(width / 2 + 120, 455, '🏠 回到標題', {
+      .text(width / 2 + 120, 465, '🏠 回到標題', {
         fontSize: '20px',
         fontStyle: 'bold',
         color: '#e2e8f0',

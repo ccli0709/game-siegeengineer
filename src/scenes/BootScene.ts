@@ -8,6 +8,7 @@ export class BootScene extends Phaser.Scene {
 
   preload(): void {
     this.load.tilemapTiledJSON('stage1_office', 'maps/stage1-office.json');
+    this.load.tilemapTiledJSON('stage2_plant', 'maps/stage2-plant.json');
   }
 
   create(): void {

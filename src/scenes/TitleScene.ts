@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
 import { SaveManager } from '../systems/SaveManager';
 import { SoundSynth } from '../systems/SoundSynth';
+import type { StageId } from '../types/game';
 
 export class TitleScene extends Phaser.Scene {
   private godMode = false;
+  private selectedStage: StageId = 'stage1_office';
 
   constructor() {
     super('TitleScene');
@@ -70,19 +72,61 @@ export class TitleScene extends Phaser.Scene {
       )
       .setOrigin(0.5);
 
-    const startBtn = this.add
-      .text(width / 2, 445, '▶ 打卡上班（開始第 1 關：幾十年的破舊辦公室）', {
-        fontSize: '22px',
+    const s1Btn = this.add
+      .text(width / 2 - 140, 412, '第 1 關：破舊辦公室', {
+        fontSize: '15px',
         fontStyle: 'bold',
         color: '#ffffff',
         backgroundColor: '#2563eb',
-        padding: { x: 22, y: 12 },
+        padding: { x: 14, y: 7 },
       })
       .setOrigin(0.5)
       .setInteractive({ useHandCursor: true });
 
-    startBtn.on('pointerover', () => startBtn.setStyle({ backgroundColor: '#1d4ed8' }));
-    startBtn.on('pointerout', () => startBtn.setStyle({ backgroundColor: '#2563eb' }));
+    const s2Btn = this.add
+      .text(width / 2 + 140, 412, '第 2 關：空汙嚴重廠區', {
+        fontSize: '15px',
+        fontStyle: 'bold',
+        color: '#94a3b8',
+        backgroundColor: '#1e293b',
+        padding: { x: 14, y: 7 },
+      })
+      .setOrigin(0.5)
+      .setInteractive({ useHandCursor: true });
+
+    const refreshStageBtns = () => {
+      s1Btn.setStyle({
+        color: this.selectedStage === 'stage1_office' ? '#ffffff' : '#94a3b8',
+        backgroundColor: this.selectedStage === 'stage1_office' ? '#2563eb' : '#1e293b',
+      });
+      s2Btn.setStyle({
+        color: this.selectedStage === 'stage2_plant' ? '#ffffff' : '#94a3b8',
+        backgroundColor: this.selectedStage === 'stage2_plant' ? '#9333ea' : '#1e293b',
+      });
+    };
+
+    s1Btn.on('pointerdown', () => {
+      this.selectedStage = 'stage1_office';
+      refreshStageBtns();
+    });
+    s2Btn.on('pointerdown', () => {
+      this.selectedStage = 'stage2_plant';
+      refreshStageBtns();
+    });
+
+    const startBtn = this.add
+      .text(width / 2, 456, '▶ 打卡上班（開始出勤）', {
+        fontSize: '21px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        backgroundColor: '#16a34a',
+        padding: { x: 24, y: 10 },
+      })
+      .setOrigin(0.5)
+      .setInteractive({ useHandCursor: true });
+
+    startBtn.on('pointerover', () => startBtn.setStyle({ backgroundColor: '#15803d' }));
+    startBtn.on('pointerout', () => startBtn.setStyle({ backgroundColor: '#16a34a' }));
     startBtn.on('pointerdown', () => this.startGame());
 
     this.input.keyboard?.once('keydown-ENTER', () => this.startGame());
@@ -133,6 +177,9 @@ export class TitleScene extends Phaser.Scene {
 
   private startGame(): void {
     SoundSynth.transform();
-    this.scene.start('GameScene', { godMode: import.meta.env.DEV && this.godMode });
+    this.scene.start('GameScene', {
+      stageId: this.selectedStage,
+      godMode: import.meta.env.DEV && this.godMode,
+    });
   }
 }

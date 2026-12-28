@@ -3,7 +3,14 @@ import { ORACLE_POOL } from '../config/oracles';
 import { Enemy, type ProjectileSpawn } from '../entities/Enemy';
 import { Player, type AttackHitboxEvent } from '../entities/Player';
 import { SoundSynth } from '../systems/SoundSynth';
-import type { EnemyKind, OracleCard, RunStats } from '../types/game';
+import type { EnemyKind, OracleCard, RunStats, StageId } from '../types/game';
+
+interface ForkliftPatrol {
+  sprite: Phaser.Physics.Arcade.Sprite;
+  minX: number;
+  maxX: number;
+  speed: number;
+}
 
 interface LockZoneState {
   id: string;
@@ -18,12 +25,17 @@ interface LockZoneState {
 
 export class GameScene extends Phaser.Scene {
   public player!: Player;
+  public stageId: StageId = 'stage1_office';
   private groundLayer!: Phaser.Tilemaps.TilemapLayer;
   private enemies!: Phaser.Physics.Arcade.Group;
   private projectiles!: Phaser.Physics.Arcade.Group;
   private orbs!: Phaser.Physics.Arcade.Group;
   private cablesGroup!: Phaser.Physics.Arcade.StaticGroup;
   private dripsGroup!: Phaser.Physics.Arcade.Group;
+  private smogGroup!: Phaser.Physics.Arcade.StaticGroup;
+  private forkliftGroup!: Phaser.Physics.Arcade.Group;
+  private forklifts: ForkliftPatrol[] = [];
+  private nextSmogTickAt = 0;
 
   private lockZones: LockZoneState[] = [];
   private currentLock: LockZoneState | null = null;
@@ -50,7 +62,8 @@ export class GameScene extends Phaser.Scene {
     super('GameScene');
   }
 
-  init(data?: { godMode?: boolean }): void {
+  init(data?: { stageId?: StageId; godMode?: boolean }): void {
+    this.stageId = data?.stageId ?? 'stage1_office';
     this.godMode = Boolean(import.meta.env.DEV && data?.godMode);
   }
 
@@ -61,6 +74,8 @@ export class GameScene extends Phaser.Scene {
     this.bossEntity = null;
     this.currentLock = null;
     this.lockZones = [];
+    this.forklifts = [];
+    this.nextSmogTickAt = 0;
     this.stats = {
       score: 0,
       kills: 0,
@@ -71,11 +86,15 @@ export class GameScene extends Phaser.Scene {
       victory: false,
     };
 
-    const map = this.make.tilemap({ key: 'stage1_office' });
+    const map = this.make.tilemap({ key: this.stageId });
     const tileset = map.addTilesetImage('office_tiles', 'office_tiles');
     if (!tileset) throw new Error('Failed to load office_tiles');
 
-    this.drawOldOfficeBackdrop(map.widthInPixels, map.heightInPixels);
+    if (this.stageId === 'stage2_plant') {
+      this.drawPlantBackdrop(map.widthInPixels, map.heightInPixels);
+    } else {
+      this.drawOldOfficeBackdrop(map.widthInPixels, map.heightInPixels);
+    }
 
     const layer = map.createLayer('Ground', tileset, 0, 0);
     if (!layer) throw new Error('Failed to create Ground layer');
@@ -90,13 +109,15 @@ export class GameScene extends Phaser.Scene {
 
     this.physics.world.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
     this.cameras.main.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
-    this.cameras.main.setZoom(1.12);
+    this.cameras.main.setZoom(1.32);
 
     this.enemies = this.physics.add.group();
     this.projectiles = this.physics.add.group({ allowGravity: false });
     this.orbs = this.physics.add.group();
     this.cablesGroup = this.physics.add.staticGroup();
     this.dripsGroup = this.physics.add.group({ allowGravity: false });
+    this.smogGroup = this.physics.add.staticGroup();
+    this.forkliftGroup = this.physics.add.group({ allowGravity: false, immovable: true });
 
     let spawnX = 96;
     let spawnY = 440;
@@ -115,6 +136,38 @@ export class GameScene extends Phaser.Scene {
           cable.refreshBody();
         } else if (obj.type === 'hazard_drip') {
           this.setupCeilingDrip(ox, oy);
+        } else if (obj.type === 'hazard_smog') {
+          const sw = obj.width ?? 360;
+          const sh = obj.height ?? 172;
+          const smogRect = this.add.rectangle(ox + sw / 2, oy + sh / 2, sw, sh, 0x9333ea, 0.28).setDepth(6);
+          this.physics.add.existing(smogRect, true);
+          this.smogGroup.add(smogRect);
+          this.add
+            .text(ox + sw / 2, oy + 20, '☠ PM2.5 紫爆毒霧區（建議變馬衝過）', {
+              fontSize: '13px',
+              fontStyle: 'bold',
+              color: '#e9d5ff',
+              backgroundColor: '#581c87cc',
+              padding: { x: 6, y: 3 },
+            })
+            .setOrigin(0.5)
+            .setDepth(7);
+        } else if (obj.type === 'hazard_forklift') {
+          const props = this.readProps(obj.properties);
+          const fk = this.forkliftGroup.create(ox, oy, 'hazard_forklift') as Phaser.Physics.Arcade.Sprite;
+          fk.setDepth(9);
+          const fkBody = fk.body as Phaser.Physics.Arcade.Body;
+          fkBody.setAllowGravity(false);
+          fkBody.setImmovable(true);
+          fkBody.setSize(86, 66);
+          const speed = 155;
+          fkBody.setVelocityX(speed);
+          this.forklifts.push({
+            sprite: fk,
+            minX: Number(props.minX ?? ox - 200),
+            maxX: Number(props.maxX ?? ox + 200),
+            speed,
+          });
         } else if (obj.type.startsWith('enemy_')) {
           const kind = obj.type.replace('enemy_', '') as EnemyKind;
           this.spawnEnemy(kind, ox, oy);
@@ -177,8 +230,27 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.orbs, this.groundLayer);
 
     // Overlaps
+    this.physics.add.overlap(this.player, this.forkliftGroup, (_p, f) => {
+      const fk = f as Phaser.Physics.Arcade.Sprite;
+      if (this.player.takeDamage(18, fk.x)) {
+        this.player.showFloatingText('被堆高機撞飛!', '#facc15');
+      }
+    });
+
     this.physics.add.overlap(this.player, this.cablesGroup, () => {
       this.player.isSlowed = true;
+    });
+
+    this.physics.add.overlap(this.player, this.smogGroup, () => {
+      if (this.time.now < this.nextSmogTickAt) return;
+      this.nextSmogTickAt = this.time.now + 750;
+      const dmg = this.player.formId === 'horse' ? 2 : 7;
+      if (this.player.takeDamage(dmg, this.player.x)) {
+        this.player.showFloatingText(
+          this.player.formId === 'horse' ? 'PM2.5 (-2)' : 'PM2.5 紫爆嗆傷!',
+          '#d8b4fe'
+        );
+      }
     });
 
     this.physics.add.overlap(this.player, this.dripsGroup, (_p, d) => {
@@ -218,54 +290,120 @@ export class GameScene extends Phaser.Scene {
     this.scene.launch('HudScene', { gameScene: this });
   }
 
-  private drawOldOfficeBackdrop(worldW: number, worldH: number): void {
-    this.add.rectangle(worldW / 2, worldH / 2, worldW, worldH, 0x1e293b).setDepth(-10);
+  private drawPlantBackdrop(worldW: number, worldH: number): void {
+    // Stage 2: Polluted outdoor steel plant with heavy smoggy sky & blast furnaces
+    this.add.rectangle(worldW / 2, 130, worldW, 260, 0x7c2d12, 0.92).setDepth(-12);
+    this.add.rectangle(worldW / 2, 230, worldW, 120, 0x9333ea, 0.25).setDepth(-11);
 
-    // Repeating weathered office wall panels, randomized industrial plant silhouettes, flickering lights & Kuso posters
+    for (let sx = 60; sx < worldW; sx += 130) {
+      const ch = Phaser.Math.Between(90, 175);
+      this.add.rectangle(sx, 290 - ch / 2, 18, ch, 0x1e293b).setDepth(-10);
+      this.add.rectangle(sx, 290 - ch + 6, 20, 5, 0xef4444, 0.85).setDepth(-10);
+      this.add.circle(sx + 14, 290 - ch - 12, 14, 0xa855f7, 0.35).setDepth(-10);
+      this.add.circle(sx + 32, 290 - ch - 24, 18, 0x64748b, 0.3).setDepth(-10);
+    }
+
+    // Midground steel beams & industrial pipes
+    this.add.rectangle(worldW / 2, 396, worldW, 260, 0x1e293b).setDepth(-9);
+    this.add.rectangle(worldW / 2, 272, worldW, 14, 0x475569).setDepth(-8);
+    for (let x = 140; x < worldW; x += 280) {
+      this.add.rectangle(x, 388, 32, 240, 0x334155).setDepth(-8);
+      this.add.rectangle(x + 140, 340, 180, 18, 0x475569).setDepth(-7);
+      this.add.rectangle(x + 140, 420, 180, 14, 0x78350f).setDepth(-7);
+    }
+
+    this.add.rectangle(worldW / 2, worldH - 16, worldW, 32, 0x0f172a).setDepth(-5);
+
+    const signs = [
+      { x: 260, text: '【廠區公告】今日 AQI 紫爆，請自求多福' },
+      { x: 820, text: '【提示】切換 🐎 駿馬(3) 高速衝過毒霧區！' },
+      { x: 1620, text: '⚠ 注意堆高機橫衝直撞（請跳上鋼架高台）' },
+      { x: 3560, text: '⚠ 警告：前方紫爆廢氣鍋爐區 ⚠' },
+    ];
+    for (const s of signs) {
+      this.add
+        .text(s.x, 212, s.text, {
+          fontSize: '13px',
+          color: '#fef08a',
+          backgroundColor: '#0f172acc',
+          padding: { x: 8, y: 4 },
+        })
+        .setOrigin(0.5)
+        .setDepth(-3);
+    }
+  }
+
+  private drawOldOfficeBackdrop(worldW: number, worldH: number): void {
+    // 16-bit Altered Beast style layered horizon:
+    // Top band: Classic Sega arcade blue-steel sky + distant industrial skyline
+    this.add.rectangle(worldW / 2, 120, worldW, 240, 0x5b8be0).setDepth(-12);
+    this.add.rectangle(worldW / 2, 220, worldW, 60, 0x7aa4eb, 0.5).setDepth(-11);
+
+    // Distant continuous industrial skyline across the top sky band
+    for (let sx = 40; sx < worldW; sx += 110) {
+      const h = Phaser.Math.Between(36, 84);
+      const w = Phaser.Math.Between(42, 78);
+      this.add.rectangle(sx, 240 - h / 2, w, h, 0x264653).setDepth(-10);
+      if (Phaser.Math.Between(0, 1) === 1) {
+        // Smokestack
+        const ch = Phaser.Math.Between(64, 118);
+        this.add.rectangle(sx + 18, 240 - ch / 2, 12, ch, 0x1e293b).setDepth(-10);
+        this.add.rectangle(sx + 18, 240 - ch + 5, 14, 4, 0xef4444, 0.85).setDepth(-10);
+        this.add.circle(sx + 26, 240 - ch - 10, 9, 0xe2e8f0, 0.45).setDepth(-10);
+      }
+    }
+
+    // Midground: Weathered concrete office wall & stone-like partitions
+    this.add.rectangle(worldW / 2, 388, worldW, 296, 0x2b303a).setDepth(-9);
+    this.add.rectangle(worldW / 2, 246, worldW, 12, 0x64748b).setDepth(-8); // top concrete cornice
+
+    // Repeating weathered office pillars, panoramic windows & filing cabinets
     for (let x = 120; x < worldW; x += 280) {
-      // Window frame + polluted industrial sky
-      this.add.rectangle(x, 220, 152, 118, 0x334155).setDepth(-9);
-      this.add.rectangle(x, 198, 140, 66, 0x475569).setDepth(-8);
-      this.add.rectangle(x, 248, 140, 44, 0x9a3412, 0.72).setDepth(-8);
+      // Concrete pillar
+      this.add.rectangle(x - 125, 376, 36, 272, 0x475569).setDepth(-8);
+      this.add.rectangle(x - 125, 254, 44, 14, 0x64748b).setDepth(-7);
+      this.add.rectangle(x - 125, 504, 44, 16, 0x64748b).setDepth(-7);
+
+      // Panoramic window showing industrial plant silhouettes
+      this.add.rectangle(x, 326, 176, 126, 0x334155).setDepth(-8);
+      this.add.rectangle(x, 304, 164, 68, 0x475569).setDepth(-7);
+      this.add.rectangle(x, 356, 164, 48, 0x9a3412, 0.72).setDepth(-7);
 
       // Randomized industrial factory roofs & smokestack silhouettes
       const stackCount = Phaser.Math.Between(1, 3);
       for (let s = 0; s < stackCount; s++) {
-        const sx = x - 50 + s * 42 + Phaser.Math.Between(-8, 8);
-        const sh = Phaser.Math.Between(36, 62);
+        const sx = x - 56 + s * 46 + Phaser.Math.Between(-8, 8);
+        const sh = Phaser.Math.Between(38, 66);
         const sw = Phaser.Math.Between(10, 16);
-        this.add.rectangle(sx, 272 - sh / 2, sw, sh, 0x0f172a).setDepth(-7);
-        this.add.rectangle(sx, 272 - sh + 4, sw + 2, 3, 0xef4444, 0.75).setDepth(-7);
-        this.add.circle(sx + Phaser.Math.Between(2, 10), 272 - sh - 8, Phaser.Math.Between(5, 9), 0x94a3b8, 0.38).setDepth(-7);
+        this.add.rectangle(sx, 382 - sh / 2, sw, sh, 0x0f172a).setDepth(-6);
+        this.add.rectangle(sx, 382 - sh + 4, sw + 2, 3, 0xef4444, 0.75).setDepth(-6);
+        this.add.circle(sx + Phaser.Math.Between(2, 10), 382 - sh - 8, Phaser.Math.Between(5, 9), 0x94a3b8, 0.38).setDepth(-6);
       }
 
-      // Randomized factory roof silhouette (sawtooth, pitched, or flat furnace hall)
       const roofStyle = Phaser.Math.Between(0, 2);
       const rx = x + Phaser.Math.Between(-18, 22);
-      const rw = Phaser.Math.Between(44, 72);
+      const rw = Phaser.Math.Between(48, 76);
       const rh = Phaser.Math.Between(22, 34);
-      this.add.rectangle(rx, 272 - rh / 2, rw, rh, 0x020617).setDepth(-7);
+      this.add.rectangle(rx, 382 - rh / 2, rw, rh, 0x020617).setDepth(-6);
       if (roofStyle === 0) {
-        // Sawtooth factory roof
         for (let t = 0; t < 3; t++) {
           const tx = rx - rw / 2 + 8 + t * (rw / 3);
-          this.add.triangle(tx, 272 - rh, 0, 10, 14, 10, 14, 0, 0x020617).setDepth(-7);
+          this.add.triangle(tx, 382 - rh, 0, 10, 14, 10, 14, 0, 0x020617).setDepth(-6);
         }
       } else if (roofStyle === 1) {
-        // Pitched gable roof
-        this.add.triangle(rx, 272 - rh - 6, -rw / 2, 12, rw / 2, 12, 0, 0, 0x020617).setDepth(-7);
+        this.add.triangle(rx, 382 - rh - 6, -rw / 2, 12, rw / 2, 12, 0, 0, 0x020617).setDepth(-6);
       } else {
-        // Gantry crane silhouette
-        this.add.rectangle(rx, 272 - rh - 10, rw * 0.8, 4, 0x0f172a).setDepth(-7);
-        this.add.rectangle(rx - rw * 0.25, 272 - rh - 2, 4, 18, 0x0f172a).setDepth(-7);
+        this.add.rectangle(rx, 382 - rh - 10, rw * 0.8, 4, 0x0f172a).setDepth(-6);
+        this.add.rectangle(rx - rw * 0.25, 382 - rh - 2, 4, 18, 0x0f172a).setDepth(-6);
       }
 
-      // Window mullions & dusty glass tint
-      this.add.rectangle(x, 220, 140, 110, 0x0f172a, 0.18).setDepth(-6);
-      this.add.rectangle(x, 220, 4, 110, 0x334155).setDepth(-6);
-      this.add.rectangle(x, 220, 140, 4, 0x334155).setDepth(-6);
+      // Window mullions & glass tint
+      this.add.rectangle(x, 326, 164, 118, 0x0f172a, 0.16).setDepth(-5);
+      this.add.rectangle(x, 326, 4, 118, 0x334155).setDepth(-5);
+      this.add.rectangle(x, 326, 164, 4, 0x334155).setDepth(-5);
+
       // Flickering ceiling light
-      const tube = this.add.rectangle(x, 40, 90, 8, 0xe2e8f0, 0.7).setDepth(-6);
+      const tube = this.add.rectangle(x, 256, 96, 8, 0xe2e8f0, 0.75).setDepth(-5);
       if (x % 560 === 120) {
         this.tweens.add({
           targets: tube,
@@ -276,11 +414,15 @@ export class GameScene extends Phaser.Scene {
           repeatDelay: 1800,
         });
       }
-      // Filing cabinets
-      this.add.rectangle(x + 110, 464, 42, 96, 0x334155).setDepth(-5);
-      this.add.rectangle(x + 110, 434, 34, 18, 0x475569).setDepth(-4);
-      this.add.rectangle(x + 110, 462, 34, 18, 0x475569).setDepth(-4);
+
+      // Filing cabinets & floor debris
+      this.add.rectangle(x + 115, 464, 46, 96, 0x334155).setDepth(-5);
+      this.add.rectangle(x + 115, 434, 38, 18, 0x475569).setDepth(-4);
+      this.add.rectangle(x + 115, 462, 38, 18, 0x475569).setDepth(-4);
     }
+
+    // Bottom dark stone band below floor
+    this.add.rectangle(worldW / 2, worldH - 16, worldW, 32, 0x0f172a).setDepth(-5);
 
     // Kuso wall signs
     const signs = [
@@ -292,10 +434,10 @@ export class GameScene extends Phaser.Scene {
     ];
     for (const s of signs) {
       this.add
-        .text(s.x, 145, s.text, {
+        .text(s.x, 212, s.text, {
           fontSize: '13px',
-          color: '#cbd5e1',
-          backgroundColor: '#0f172abb',
+          color: '#f8fafc',
+          backgroundColor: '#0f172acc',
           padding: { x: 8, y: 4 },
         })
         .setOrigin(0.5)
@@ -340,7 +482,7 @@ export class GameScene extends Phaser.Scene {
         orb.setVelocityY(-180);
         orb.setBounce(0.35);
       }
-      if (dead.kind === 'boss_mainframe') {
+      if (dead.kind === 'boss_mainframe' || dead.kind === 'boss_furnace') {
         this.endGame(true);
       }
     };
@@ -453,7 +595,8 @@ export class GameScene extends Phaser.Scene {
     SoundSynth.bossAlarm();
     // Keep camera bounds continuous; only clamp player inside arena
     this.physics.world.setBounds(this.bossMinX, 0, this.bossMaxX - this.bossMinX, 576);
-    this.bossEntity = this.spawnEnemy('boss_mainframe', bx, by);
+    const bossKind: EnemyKind = this.stageId === 'stage2_plant' ? 'boss_furnace' : 'boss_mainframe';
+    this.bossEntity = this.spawnEnemy(bossKind, bx, by);
     this.events.emit('boss_started', this.bossEntity);
   }
 
@@ -520,7 +663,11 @@ export class GameScene extends Phaser.Scene {
 
     this.time.delayedCall(victory ? 900 : 500, () => {
       this.scene.stop('HudScene');
-      this.scene.start('ResultScene', { stats: this.stats, godMode: this.godMode });
+      this.scene.start('ResultScene', {
+        stats: this.stats,
+        stageId: this.stageId,
+        godMode: this.godMode,
+      });
     });
   }
 
@@ -536,6 +683,17 @@ export class GameScene extends Phaser.Scene {
     for (const obj of this.enemies.getChildren()) {
       const enemy = obj as Enemy;
       enemy.updateAI(time, this.player.x, this.player.y);
+    }
+
+    for (const fk of this.forklifts) {
+      const body = fk.sprite.body as Phaser.Physics.Arcade.Body;
+      if (fk.sprite.x >= fk.maxX && body.velocity.x > 0) {
+        body.setVelocityX(-fk.speed);
+        fk.sprite.setFlipX(true);
+      } else if (fk.sprite.x <= fk.minX && body.velocity.x < 0) {
+        body.setVelocityX(fk.speed);
+        fk.sprite.setFlipX(false);
+      }
     }
 
     this.checkLockZones();

@@ -111,11 +111,18 @@ export class HudScene extends Phaser.Scene {
     const bBg = this.add.rectangle(0, 0, 520, 26, 0x020617, 0.88).setStrokeStyle(2, 0xef4444);
     this.bossBar = this.add.rectangle(-252, 0, 504, 16, 0xdc2626).setOrigin(0, 0.5);
     const bTitle = this.add
-      .text(0, -22, 'BOSS: COBOL Legacy 巨型主機', {
-        fontSize: '14px',
-        fontStyle: 'bold',
-        color: '#fca5a5',
-      })
+      .text(
+        0,
+        -22,
+        this.gameScene.stageId === 'stage2_plant'
+          ? 'BOSS: 紫爆廢氣鍋爐巨像'
+          : 'BOSS: COBOL Legacy 巨型主機',
+        {
+          fontSize: '14px',
+          fontStyle: 'bold',
+          color: '#fca5a5',
+        }
+      )
       .setOrigin(0.5);
     this.bossContainer.add([bBg, this.bossBar, bTitle]);
 

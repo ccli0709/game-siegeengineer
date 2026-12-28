@@ -38,6 +38,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       audit: 'enemy_audit',
       ticket_ghost: 'enemy_ticket_ghost',
       boss_mainframe: 'boss_mainframe',
+      boss_furnace: 'boss_furnace',
     };
     super(scene, x, y, texMap[kind]);
     this.kind = kind;
@@ -80,10 +81,11 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
         body.setAllowGravity(false);
         break;
       case 'boss_mainframe':
-        this.maxHp = 580;
+      case 'boss_furnace':
+        this.maxHp = kind === 'boss_furnace' ? 680 : 580;
         this.contactDamage = 24;
         this.armorReduction = 0.2;
-        this.scoreValue = 2000;
+        this.scoreValue = 2500;
         this.dropsCoffee = false;
         body.setImmovable(true);
         break;
@@ -92,7 +94,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.hp = this.maxHp;
     this.nextActionAt = scene.time.now + 900 + Math.random() * 500;
 
-    if (kind !== 'boss_mainframe') {
+    if (kind !== 'boss_mainframe' && kind !== 'boss_furnace') {
       this.hpBarBg = scene.add.rectangle(x, y - this.height / 2 - 8, 34, 4, 0x111827).setDepth(15);
       this.hpBarFill = scene.add.rectangle(x, y - this.height / 2 - 8, 34, 4, 0xef4444).setDepth(16);
     }
@@ -130,7 +132,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       onComplete: () => txt.destroy(),
     });
 
-    if (this.kind !== 'boss_mainframe') {
+    if (this.kind !== 'boss_mainframe' && this.kind !== 'boss_furnace') {
       const body = this.body as Phaser.Physics.Arcade.Body;
       body.setVelocityX(knockbackX);
       if (this.kind !== 'ticket_ghost') {
@@ -148,10 +150,13 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       return true;
     }
 
-    if (this.kind === 'boss_mainframe' && !this.bossPhase2 && this.hp <= this.maxHp * 0.5) {
+    if ((this.kind === 'boss_mainframe' || this.kind === 'boss_furnace') && !this.bossPhase2 && this.hp <= this.maxHp * 0.5) {
       this.bossPhase2 = true;
       SoundSynth.bossAlarm();
-      this.showBubble('Y2K 記憶體溢位警告!', '#ef4444');
+      this.showBubble(
+        this.kind === 'boss_furnace' ? 'PM2.5 紫爆過載!' : 'Y2K 記憶體溢位警告!',
+        '#ef4444'
+      );
     }
 
     return false;
@@ -179,7 +184,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (this.tintTopLeft === 0x38bdf8) this.clearTint();
 
     const dist = Phaser.Math.Distance.Between(this.x, this.y, playerX, playerY);
-    if (dist > 780 && this.kind !== 'boss_mainframe') return;
+    if (dist > 780 && this.kind !== 'boss_mainframe' && this.kind !== 'boss_furnace') return;
 
     const body = this.body as Phaser.Physics.Arcade.Body;
     const dir = playerX < this.x ? -1 : 1;
@@ -236,6 +241,34 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
       case 'ticket_ghost': {
         const angle = Phaser.Math.Angle.Between(this.x, this.y, playerX, playerY - 16);
         body.setVelocity(Math.cos(angle) * 100, Math.sin(angle) * 100);
+        break;
+      }
+
+      case 'boss_furnace': {
+        if (time >= this.nextActionAt) {
+          const interval = this.bossPhase2 ? 1900 : 2600;
+          this.nextActionAt = time + interval;
+          const roll = Math.random();
+          if (roll < 0.55) {
+            this.showBubble('高溫熔渣噴射!', '#f97316');
+            for (let i = 0; i < 3; i++) {
+              this.onFireProjectile?.({
+                x: this.x - 60,
+                y: this.y - 20 + i * 36,
+                vx: -180 - i * 28,
+                vy: -80 + i * 35,
+                texture: 'proj_slag',
+                damage: 18,
+              });
+            }
+          } else if (roll < 0.8) {
+            this.showBubble('廢氣熱浪橫掃!', '#a855f7');
+            this.onLaserBeam?.(448, 20);
+          } else {
+            this.showBubble('召喚空汙派工單!', '#ef4444');
+            this.onBossSummon?.('ticket_ghost', this.x - 120, this.y - 80);
+          }
+        }
         break;
       }
 

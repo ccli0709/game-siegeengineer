@@ -1,6 +1,14 @@
 export type FormId = 'human' | 'ox' | 'horse' | 'dog';
 
-export type EnemyKind = 'pm' | 'printer' | 'audit' | 'ticket_ghost' | 'boss_mainframe';
+export type StageId = 'stage1_office' | 'stage2_plant';
+
+export type EnemyKind =
+  | 'pm'
+  | 'printer'
+  | 'audit'
+  | 'ticket_ghost'
+  | 'boss_mainframe'
+  | 'boss_furnace';
 
 export interface FormConfig {
   id: FormId;
