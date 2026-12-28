@@ -16,308 +16,429 @@ function makeCanvasTex(
   tex.refresh();
 }
 
+function makeSheetTex(
+  scene: Phaser.Scene,
+  key: string,
+  fw: number,
+  fh: number,
+  frames: number,
+  drawFrame: (ctx: CanvasRenderingContext2D, frame: number, ox: number) => void
+): void {
+  if (scene.textures.exists(key)) return;
+  const tex = scene.textures.createCanvas(key, fw * frames, fh);
+  if (!tex) return;
+  const ctx = tex.getContext();
+  ctx.imageSmoothingEnabled = false;
+  for (let i = 0; i < frames; i++) {
+    drawFrame(ctx, i, i * fw);
+  }
+  tex.refresh();
+  for (let i = 0; i < frames; i++) {
+    tex.add(i, 0, i * fw, 0, fw, fh);
+  }
+}
+
 export function generateAllTextures(scene: Phaser.Scene): void {
-  // 1. Human Engineer (56x84) — 中鋼藍作業服 + 領口白內搭 + 口袋原子筆 + 識別證掛繩 + 卡其褲 + 機械鍵盤
-  makeCanvasTex(scene, 'form_human', 56, 84, (ctx) => {
-    // Outline shadow / hair
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(16, 3, 24, 9);
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(14, 7, 28, 7);
-    ctx.fillStyle = '#334155';
-    ctx.fillRect(18, 5, 16, 3); // hair highlight
+  // 1. Human Engineer Sheet (72x84 x 12 frames):
+  // 0-1: idle | 2-5: run | 6: jump up | 7: fall | 8-9: attack | 10-11: kneel & crawl (悲催跪爬)
+  makeSheetTex(scene, 'form_human', 72, 84, 12, (ctx, f, ox) => {
+    if (f === 10 || f === 11) {
+      // === 悲催工程師跪地爬行 (與站立相同頭身比例: 頭22x16, 軀幹30x18, 跪姿高度48px) ===
+      const step = f === 11 ? 4 : -4;
+      const headBob = f === 11 ? 2 : 0;
 
-    // Head & Face
-    ctx.fillStyle = '#f3c6a5';
-    ctx.fillRect(16, 12, 24, 17);
-    ctx.fillStyle = '#e2ac87';
-    ctx.fillRect(16, 25, 24, 4); // jaw shadow
-    // Tired dark circles & Glasses
-    ctx.fillStyle = '#475569';
-    ctx.fillRect(19, 17, 8, 6);
-    ctx.fillRect(30, 17, 8, 6);
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(18, 16, 10, 2);
-    ctx.fillRect(29, 16, 10, 2);
-    ctx.fillRect(28, 18, 2, 2); // bridge
-    ctx.fillStyle = '#93c5fd';
-    ctx.fillRect(20, 18, 5, 3);
-    ctx.fillRect(31, 18, 5, 3);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(21, 18, 2, 1);
-    ctx.fillRect(32, 18, 2, 1);
-    // Mouth
-    ctx.fillStyle = '#9a5b47';
-    ctx.fillRect(25, 25, 7, 2);
-
-    // White undershirt collar + lanyard
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(22, 29, 12, 5);
-    ctx.fillStyle = '#1d4ed8';
-    ctx.fillRect(23, 30, 2, 16);
-    ctx.fillRect(31, 30, 2, 16);
-
-    // CSC Light Blue Work Shirt (中鋼淺藍襯衫 + 陰影 + 高光)
-    ctx.fillStyle = '#60a5fa';
-    ctx.fillRect(12, 31, 32, 24);
-    ctx.fillStyle = '#7dd3fc';
-    ctx.fillRect(16, 31, 24, 22);
-    ctx.fillStyle = '#bae6fd';
-    ctx.fillRect(18, 32, 18, 4); // shoulder highlight
-    // Left arm & hand holding keyboard
-    ctx.fillStyle = '#60a5fa';
-    ctx.fillRect(7, 32, 6, 16);
-    ctx.fillStyle = '#f3c6a5';
-    ctx.fillRect(7, 48, 6, 5);
-    // Right arm
-    ctx.fillStyle = '#7dd3fc';
-    ctx.fillRect(43, 32, 7, 16);
-    ctx.fillStyle = '#f3c6a5';
-    ctx.fillRect(44, 48, 6, 5);
-    // Mechanical Keyboard weapon in front/right hand
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(38, 44, 17, 10);
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(40, 46, 3, 2);
-    ctx.fillRect(44, 46, 3, 2);
-    ctx.fillRect(48, 46, 5, 2);
-    ctx.fillStyle = '#ef4444';
-    ctx.fillRect(40, 50, 4, 2); // ESC key
-
-    // Shirt pocket + pens + CSC ID Badge
-    ctx.fillStyle = '#3b82f6';
-    ctx.fillRect(16, 38, 9, 9);
-    ctx.fillStyle = '#ef4444';
-    ctx.fillRect(18, 35, 2, 4); // red pen
-    ctx.fillStyle = '#e2e8f0';
-    ctx.fillRect(20, 35, 2, 4); // silver pen
-    // ID Badge
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(28, 42, 9, 11);
-    ctx.fillStyle = '#2563eb';
-    ctx.fillRect(29, 43, 7, 3);
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillRect(30, 48, 5, 3);
-
-    // Belt + Buckle
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(13, 54, 30, 4);
-    ctx.fillStyle = '#eab308';
-    ctx.fillRect(25, 54, 6, 4);
-
-    // Khaki Pants (with fold shading)
-    ctx.fillStyle = '#c2a673';
-    ctx.fillRect(14, 58, 12, 18);
-    ctx.fillRect(30, 58, 12, 18);
-    ctx.fillStyle = '#a68a57';
-    ctx.fillRect(14, 58, 3, 18);
-    ctx.fillRect(30, 58, 3, 18);
-    ctx.fillRect(16, 66, 9, 2); // knee crease
-    ctx.fillRect(32, 66, 9, 2);
-
-    // Safety Shoes
-    ctx.fillStyle = '#1f2937';
-    ctx.fillRect(12, 76, 15, 7);
-    ctx.fillRect(29, 76, 15, 7);
-    ctx.fillStyle = '#4b5563';
-    ctx.fillRect(13, 76, 11, 2);
-    ctx.fillRect(30, 76, 11, 2);
-  });
-
-  // 2. Ox Form (80x94) — 社畜蠻牛：巨大尖角、爆衣中鋼藍襯衫、肩扛閃爍伺服器機櫃、卡其褲流蘇
-  makeCanvasTex(scene, 'form_ox', 80, 94, (ctx) => {
-    // Curved Horns
-    ctx.fillStyle = '#fde68a';
-    ctx.fillRect(10, 8, 10, 6);
-    ctx.fillRect(60, 8, 10, 6);
-    ctx.fillStyle = '#fef3c7';
-    ctx.fillRect(16, 12, 8, 8);
-    ctx.fillRect(56, 12, 8, 8);
-
-    // Ox Head & Snout
-    ctx.fillStyle = '#5c2808';
-    ctx.fillRect(24, 10, 32, 22);
-    ctx.fillStyle = '#78350f';
-    ctx.fillRect(27, 12, 26, 18);
-    // Angry glowing eyes
-    ctx.fillStyle = '#ef4444';
-    ctx.fillRect(30, 17, 6, 4);
-    ctx.fillRect(44, 17, 6, 4);
-    ctx.fillStyle = '#fef08a';
-    ctx.fillRect(32, 18, 2, 2);
-    ctx.fillRect(46, 18, 2, 2);
-    // Nose + Gold Nose Ring
-    ctx.fillStyle = '#92400e';
-    ctx.fillRect(31, 24, 18, 8);
-    ctx.fillStyle = '#fbbf24';
-    ctx.fillRect(36, 29, 8, 5);
-    ctx.fillStyle = '#78350f';
-    ctx.fillRect(38, 29, 4, 2);
-
-    // Server Rack strapped to back
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(4, 24, 18, 40);
-    ctx.fillStyle = '#334155';
-    ctx.fillRect(6, 26, 14, 36);
-    // Server blades & LEDs
-    for (let y = 29; y < 58; y += 7) {
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(8, y, 10, 4);
-      ctx.fillStyle = y % 14 === 1 ? '#22c55e' : '#f59e0b';
-      ctx.fillRect(9, y + 1, 3, 2);
+      // Sweating / crying tears
       ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(14, y + 1, 2, 2);
+      ctx.fillRect(ox + 45, 36 + headBob, 3, 5);
+      ctx.fillRect(ox + 64, 42 + headBob, 3, 4);
+
+      // Slumped Head (same ~22x16 scale as standing)
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(ox + 43, 34 + headBob, 22, 8);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(ox + 45, 32 + headBob, 16, 4);
+      ctx.fillStyle = '#f3c6a5';
+      ctx.fillRect(ox + 44, 41 + headBob, 21, 15);
+      ctx.fillStyle = '#e2ac87';
+      ctx.fillRect(ox + 44, 53 + headBob, 21, 3);
+      // Glasses & miserable eyes
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(ox + 53, 44 + headBob, 10, 5);
+      ctx.fillStyle = '#93c5fd';
+      ctx.fillRect(ox + 55, 45 + headBob, 7, 3);
+      ctx.fillStyle = '#9a5b47';
+      ctx.fillRect(ox + 54, 52 + headBob, 7, 2);
+
+      // White collar
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(ox + 40, 44, 5, 10);
+
+      // Horizontal hunched torso (中鋼淺藍上衣 30x18)
+      ctx.fillStyle = '#60a5fa';
+      ctx.fillRect(ox + 14, 42, 30, 18);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillRect(ox + 16, 43, 26, 13);
+      ctx.fillStyle = '#bae6fd';
+      ctx.fillRect(ox + 18, 43, 20, 4);
+      // Dangling ID Badge on lanyard
+      ctx.fillStyle = '#1d4ed8';
+      ctx.fillRect(ox + 37, 56, 2, 10);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(ox + 34, 65, 8, 9);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(ox + 35, 67, 6, 2);
+
+      // Mechanical Keyboard strapped on back
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(ox + 18, 36, 18, 6);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(ox + 20, 38, 10, 2);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(ox + 31, 38, 3, 2);
+
+      // Khaki pants kneeling (knees touching floor at y=78)
+      ctx.fillStyle = '#a68a57';
+      ctx.fillRect(ox + 10, 50, 12, 20);
+      ctx.fillStyle = '#c2a673';
+      ctx.fillRect(ox + 10 + step, 64, 15, 14);
+      // Safety shoes trailing behind
+      ctx.fillStyle = '#1f2937';
+      ctx.fillRect(ox + 2 + step, 74, 12, 8);
+
+      // Hands & arms crawling on floor (y=77..83)
+      ctx.fillStyle = '#60a5fa';
+      ctx.fillRect(ox + 38 - step, 58, 7, 18);
+      ctx.fillStyle = '#f3c6a5';
+      ctx.fillRect(ox + 38 - step, 76, 9, 6);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillRect(ox + 48 + step, 58, 7, 18);
+      ctx.fillStyle = '#f3c6a5';
+      ctx.fillRect(ox + 48 + step, 76, 9, 6);
+      return;
     }
 
-    // Muscular Ripped CSC Blue Shirt
-    ctx.fillStyle = '#1d4ed8';
-    ctx.fillRect(19, 32, 44, 31);
-    ctx.fillStyle = '#2563eb';
-    ctx.fillRect(23, 32, 36, 28);
-    // Chest muscle highlights
-    ctx.fillStyle = '#3b82f6';
-    ctx.fillRect(25, 35, 14, 10);
-    ctx.fillRect(42, 35, 14, 10);
-    // Hanging ID Badge
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(46, 40, 10, 12);
-    ctx.fillStyle = '#ef4444';
-    ctx.fillRect(48, 42, 6, 3);
-    // Muscular Arms
-    ctx.fillStyle = '#78350f';
-    ctx.fillRect(62, 33, 13, 24);
-    ctx.fillStyle = '#1d4ed8';
-    ctx.fillRect(62, 33, 12, 8); // torn sleeve
-    ctx.fillStyle = '#5c2808';
-    ctx.fillRect(63, 55, 12, 9); // fist
+    // Center upright character in 72px frame (cx offset = +8)
+    const cx = ox + 8;
+    const isJump = f === 6;
+    const isFall = f === 7;
+    const bob = isJump ? -5 : isFall ? 2 : f === 1 || f === 3 || f === 5 ? 2 : 0;
+    const legOffsets: Record<number, [number, number]> = {
+      0: [0, 0],
+      1: [0, 0],
+      2: [-6, 6],
+      3: [-2, 2],
+      4: [6, -6],
+      5: [2, -2],
+      6: [4, -4],
+      7: [-4, 4],
+      8: [-3, 3],
+      9: [5, -4],
+    };
+    const [lLeg, rLeg] = legOffsets[f] ?? [0, 0];
+    const armSwing = f >= 2 && f <= 5 ? lLeg : 0;
+    const atkExtend = f === 9 ? 11 : f === 8 ? -6 : 0;
 
-    // Belt + Ripped Khaki Pants
+    // Hair & Head
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(cx + 16, 3 + bob, 24, 9);
     ctx.fillStyle = '#1e293b';
-    ctx.fillRect(21, 62, 40, 5);
-    ctx.fillStyle = '#c2a673';
-    ctx.fillRect(21, 67, 17, 20);
-    ctx.fillRect(43, 67, 17, 20);
-    ctx.fillStyle = '#a68a57';
-    ctx.fillRect(21, 67, 5, 20);
-    ctx.fillRect(43, 67, 5, 20);
-    // Hooves / Heavy Boots
-    ctx.fillStyle = '#111827';
-    ctx.fillRect(19, 87, 20, 7);
-    ctx.fillRect(42, 87, 20, 7);
-  });
-
-  // 3. Horse Form (86x72) — 趕打卡駿馬：肌肉馬身 + 中鋼藍工裝馬鞍 + 嘴叼打卡鐘 + 卡其護腿
-  makeCanvasTex(scene, 'form_horse', 86, 72, (ctx) => {
-    // Flowing Tail
-    ctx.fillStyle = '#111827';
-    ctx.fillRect(4, 24, 10, 20);
+    ctx.fillRect(cx + 14, 7 + bob, 28, 7);
     ctx.fillStyle = '#334155';
-    ctx.fillRect(6, 26, 5, 14);
+    ctx.fillRect(cx + 18, 5 + bob, 16, 3);
 
-    // Muscular Body
-    ctx.fillStyle = '#78350f';
-    ctx.fillRect(14, 26, 46, 22);
-    ctx.fillStyle = '#92400e';
-    ctx.fillRect(17, 27, 40, 16);
-
-    // CSC Blue Saddle + Reflective Stripe + ID Tag
-    ctx.fillStyle = '#1d4ed8';
-    ctx.fillRect(24, 24, 26, 17);
-    ctx.fillStyle = '#2563eb';
-    ctx.fillRect(26, 24, 22, 13);
-    ctx.fillStyle = '#e2e8f0';
-    ctx.fillRect(24, 34, 26, 3); // reflective strip
+    // Face
+    ctx.fillStyle = '#f3c6a5';
+    ctx.fillRect(cx + 16, 12 + bob, 24, 17);
+    ctx.fillStyle = '#e2ac87';
+    ctx.fillRect(cx + 16, 25 + bob, 24, 4);
+    // Glasses
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(cx + 19, 17 + bob, 8, 6);
+    ctx.fillRect(cx + 30, 17 + bob, 8, 6);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(cx + 18, 16 + bob, 10, 2);
+    ctx.fillRect(cx + 29, 16 + bob, 10, 2);
+    ctx.fillRect(cx + 28, 18 + bob, 2, 2);
+    ctx.fillStyle = '#93c5fd';
+    ctx.fillRect(cx + 20, 18 + bob, 5, 3);
+    ctx.fillRect(cx + 31, 18 + bob, 5, 3);
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(35, 26, 8, 7); // badge
+    ctx.fillRect(cx + 21, 18 + bob, 2, 1);
+    ctx.fillRect(cx + 32, 18 + bob, 2, 1);
+    ctx.fillStyle = '#9a5b47';
+    ctx.fillRect(cx + 25, 25 + bob, 7, 2);
 
-    // Neck & Mane
-    ctx.fillStyle = '#78350f';
-    ctx.fillRect(52, 11, 16, 22);
-    ctx.fillStyle = '#111827';
-    ctx.fillRect(47, 11, 6, 18); // mane
-    // Head
-    ctx.fillStyle = '#92400e';
-    ctx.fillRect(57, 8, 22, 14);
-    ctx.fillRect(67, 12, 14, 10);
-    // Eye & Ear
-    ctx.fillStyle = '#fef08a';
-    ctx.fillRect(65, 11, 4, 3);
-    ctx.fillStyle = '#5c2808';
-    ctx.fillRect(58, 3, 5, 6);
-    // Timecard Punch in Mouth
-    ctx.fillStyle = '#fef08a';
-    ctx.fillRect(75, 18, 10, 7);
+    // White collar + lanyard
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(cx + 22, 29 + bob, 12, 5);
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(cx + 23, 30 + bob, 2, 16);
+    ctx.fillRect(cx + 31, 30 + bob, 2, 16);
+
+    // CSC Light Blue Work Shirt
+    ctx.fillStyle = '#60a5fa';
+    ctx.fillRect(cx + 12, 31 + bob, 32, 24);
+    ctx.fillStyle = '#7dd3fc';
+    ctx.fillRect(cx + 16, 31 + bob, 24, 22);
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillRect(cx + 18, 32 + bob, 18, 4);
+
+    // Left arm (raised high on jump/fall!)
+    ctx.fillStyle = '#60a5fa';
+    if (isJump || isFall) {
+      ctx.fillRect(cx + 3, 18 + bob, 9, 16);
+      ctx.fillStyle = '#f3c6a5';
+      ctx.fillRect(cx + 3, 13 + bob, 7, 6);
+    } else {
+      ctx.fillRect(cx + 7 + armSwing * 0.4, 32 + bob, 6, 16);
+      ctx.fillStyle = '#f3c6a5';
+      ctx.fillRect(cx + 7 + armSwing * 0.4, 48 + bob, 6, 5);
+    }
+
+    // Right arm + Mechanical Keyboard
+    if (isJump) {
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillRect(cx + 42, 16 + bob, 8, 17);
+      ctx.fillStyle = '#f3c6a5';
+      ctx.fillRect(cx + 43, 11 + bob, 7, 6);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(cx + 39, 3 + bob, 17, 10);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(cx + 41, 5 + bob, 10, 2);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(cx + 41, 9 + bob, 4, 2);
+    } else {
+      const kx = cx + 38 + atkExtend - armSwing * 0.4;
+      const ky = f === 8 ? 28 : isFall ? 30 + bob : 44 + bob;
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillRect(cx + 42 + atkExtend * 0.5, (isFall ? 24 : 32) + bob, 7, 16);
+      ctx.fillStyle = '#f3c6a5';
+      ctx.fillRect(cx + 43 + atkExtend * 0.6, (isFall ? 20 : 48) + bob, 6, 5);
+
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(kx, ky, 17, 10);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(kx + 2, ky + 2, 3, 2);
+      ctx.fillRect(kx + 6, ky + 2, 3, 2);
+      ctx.fillRect(kx + 10, ky + 2, 5, 2);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(kx + 2, ky + 6, 4, 2);
+    }
+
+    // Pocket + Pens + ID Badge
+    ctx.fillStyle = '#3b82f6';
+    ctx.fillRect(cx + 16, 38 + bob, 9, 9);
     ctx.fillStyle = '#ef4444';
-    ctx.fillRect(77, 20, 6, 2);
+    ctx.fillRect(cx + 18, 35 + bob, 2, 4);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(cx + 20, 35 + bob, 2, 4);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(cx + 28, 42 + bob, 9, 11);
+    ctx.fillStyle = '#2563eb';
+    ctx.fillRect(cx + 29, 43 + bob, 7, 3);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(cx + 30, 48 + bob, 5, 3);
 
-    // Khaki Leg Wraps & Hooves
+    // Belt
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(cx + 13, 54 + bob, 30, 4);
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(cx + 25, 54 + bob, 6, 4);
+
+    // Khaki Pants & Safety Shoes (Jump tucks front knee high up!)
+    const lLift = isJump ? -4 : isFall ? -2 : 0;
+    const rLift = isJump ? -14 : isFall ? -6 : 0;
     ctx.fillStyle = '#c2a673';
-    ctx.fillRect(18, 48, 8, 17);
-    ctx.fillRect(30, 48, 7, 15);
-    ctx.fillRect(48, 48, 8, 17);
-    ctx.fillRect(58, 46, 7, 16);
-    ctx.fillStyle = '#111827';
-    ctx.fillRect(17, 65, 10, 6);
-    ctx.fillRect(29, 63, 9, 6);
-    ctx.fillRect(47, 65, 10, 6);
-    ctx.fillRect(57, 62, 9, 6);
+    ctx.fillRect(cx + 14 + lLeg, 58 + lLift, 12, isJump ? 15 : 18);
+    ctx.fillRect(cx + 30 + rLeg, 58 + rLift, 12, isJump ? 13 : 18);
+    ctx.fillStyle = '#a68a57';
+    ctx.fillRect(cx + 14 + lLeg, 58 + lLift, 3, isJump ? 15 : 18);
+    ctx.fillRect(cx + 30 + rLeg, 58 + rLift, 3, isJump ? 13 : 18);
+
+    ctx.fillStyle = '#1f2937';
+    ctx.fillRect(cx + 12 + lLeg, (isJump ? 73 : 76) + lLift, 15, 7);
+    ctx.fillRect(cx + 29 + rLeg, (isJump ? 71 : 76) + rLift, 15, 7);
   });
 
-  // 4. Dog Form (64x46) — 忠犬工程師：黃色安全帽 + 藍背心 + 紅項圈識別證 + 低身位
-  makeCanvasTex(scene, 'form_dog', 64, 46, (ctx) => {
+  // 2. Ox Form Sheet (80x94 x 8 frames): 0-1 idle | 2-5 run | 6-7 attack
+  makeSheetTex(scene, 'form_ox', 80, 94, 8, (ctx, f, ox) => {
+    const bob = f === 1 || f === 3 || f === 5 ? 2 : 0;
+    const legShift = f === 2 ? -5 : f === 4 ? 5 : f === 3 ? -2 : f === 5 ? 2 : 0;
+    const armPunch = f === 7 ? 10 : f === 6 ? -5 : 0;
+
+    // Horns
+    ctx.fillStyle = '#fde68a';
+    ctx.fillRect(ox + 10, 8 + bob, 10, 6);
+    ctx.fillRect(ox + 60, 8 + bob, 10, 6);
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(ox + 16, 12 + bob, 8, 8);
+    ctx.fillRect(ox + 56, 12 + bob, 8, 8);
+
+    // Head
+    ctx.fillStyle = '#5c2808';
+    ctx.fillRect(ox + 24, 10 + bob, 32, 22);
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(ox + 27, 12 + bob, 26, 18);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(ox + 30, 17 + bob, 6, 4);
+    ctx.fillRect(ox + 44, 17 + bob, 6, 4);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(ox + 32, 18 + bob, 2, 2);
+    ctx.fillRect(ox + 46, 18 + bob, 2, 2);
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(ox + 31, 24 + bob, 18, 8);
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(ox + 36, 29 + bob, 8, 5);
+
+    // Server Rack on back
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(ox + 4, 24 + bob, 18, 40);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(ox + 6, 26 + bob, 14, 36);
+    for (let y = 29; y < 58; y += 7) {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(ox + 8, y + bob, 10, 4);
+      ctx.fillStyle = (y + f) % 2 === 0 ? '#22c55e' : '#f59e0b';
+      ctx.fillRect(ox + 9, y + 1 + bob, 3, 2);
+    }
+
+    // Ripped CSC Blue Shirt
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(ox + 19, 32 + bob, 44, 31);
+    ctx.fillStyle = '#2563eb';
+    ctx.fillRect(ox + 23, 32 + bob, 36, 28);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(ox + 46, 40 + bob, 10, 12);
+
+    // Muscular Arm
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(ox + 62 + armPunch, 33 + bob, 13, 24);
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(ox + 62 + armPunch, 33 + bob, 12, 8);
+    ctx.fillStyle = '#5c2808';
+    ctx.fillRect(ox + 63 + armPunch, 55 + bob, 12, 9);
+
+    // Belt + Khaki Pants
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(ox + 21, 62 + bob, 40, 5);
+    ctx.fillStyle = '#c2a673';
+    ctx.fillRect(ox + 21 + legShift, 67, 17, 20);
+    ctx.fillRect(ox + 43 - legShift, 67, 17, 20);
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(ox + 19 + legShift, 87, 20, 7);
+    ctx.fillRect(ox + 42 - legShift, 87, 20, 7);
+  });
+
+  // 3. Horse Form Sheet (86x72 x 8 frames): 0-1 idle | 2-5 gallop | 6-7 attack
+  makeSheetTex(scene, 'form_horse', 86, 72, 8, (ctx, f, ox) => {
+    const bob = f === 1 || f === 3 || f === 5 ? 2 : 0;
+    const gallop = f === 2 ? -6 : f === 3 ? -2 : f === 4 ? 6 : f === 5 ? 2 : 0;
+    const lunge = f === 7 ? 6 : 0;
+
+    // Tail
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(ox + 4, 24 + bob + (f % 2), 10, 20);
+
+    // Body
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(ox + 14 + lunge, 26 + bob, 46, 22);
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(ox + 17 + lunge, 27 + bob, 40, 16);
+
+    // CSC Blue Saddle
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(ox + 24 + lunge, 24 + bob, 26, 17);
+    ctx.fillStyle = '#2563eb';
+    ctx.fillRect(ox + 26 + lunge, 24 + bob, 22, 13);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(ox + 24 + lunge, 34 + bob, 26, 3);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(ox + 35 + lunge, 26 + bob, 8, 7);
+
+    // Neck & Head
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(ox + 52 + lunge, 11 + bob, 16, 22);
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(ox + 47 + lunge, 11 + bob, 6, 18);
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(ox + 57 + lunge, 8 + bob, 22, 14);
+    ctx.fillRect(ox + 67 + lunge, 12 + bob, 14, 10);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(ox + 65 + lunge, 11 + bob, 4, 3);
+    // Timecard
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(ox + 75 + lunge, 18 + bob, 10, 7);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(ox + 77 + lunge, 20 + bob, 6, 2);
+
+    // Galloping Legs
+    ctx.fillStyle = '#c2a673';
+    ctx.fillRect(ox + 18 + gallop, 48, 8, 17);
+    ctx.fillRect(ox + 30 - gallop * 0.6, 48, 7, 15);
+    ctx.fillRect(ox + 48 - gallop, 48, 8, 17);
+    ctx.fillRect(ox + 58 + gallop * 0.6, 46 - (f === 7 ? 8 : 0), 7, 16);
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(ox + 17 + gallop, 65, 10, 6);
+    ctx.fillRect(ox + 47 - gallop, 65, 10, 6);
+  });
+
+  // 4. Dog Form Sheet (64x46 x 8 frames): 0-1 idle | 2-5 run | 6-7 bite
+  makeSheetTex(scene, 'form_dog', 64, 46, 8, (ctx, f, ox) => {
+    const bob = f === 1 || f === 3 || f === 5 ? 1 : 0;
+    const paw = f === 2 ? -4 : f === 4 ? 4 : f === 3 ? -2 : f === 5 ? 2 : 0;
+    const tailUp = f % 2 === 0 ? -2 : 2;
+    const lunge = f === 7 ? 5 : 0;
+
     // Wagging Tail
     ctx.fillStyle = '#b45309';
-    ctx.fillRect(3, 14, 8, 6);
-    ctx.fillRect(6, 18, 6, 5);
+    ctx.fillRect(ox + 3, 14 + tailUp, 8, 6);
+    ctx.fillRect(ox + 6, 18 + bob, 6, 5);
 
-    // Dog Body
+    // Body
     ctx.fillStyle = '#d97706';
-    ctx.fillRect(10, 18, 32, 16);
+    ctx.fillRect(ox + 10 + lunge, 18 + bob, 32, 16);
     ctx.fillStyle = '#f59e0b';
-    ctx.fillRect(12, 19, 28, 10);
+    ctx.fillRect(ox + 12 + lunge, 19 + bob, 28, 10);
 
-    // CSC Blue Vest + Reflective Band
+    // CSC Blue Vest
     ctx.fillStyle = '#1e40af';
-    ctx.fillRect(16, 18, 20, 15);
+    ctx.fillRect(ox + 16 + lunge, 18 + bob, 20, 15);
     ctx.fillStyle = '#3b82f6';
-    ctx.fillRect(18, 19, 16, 6);
+    ctx.fillRect(ox + 18 + lunge, 19 + bob, 16, 6);
     ctx.fillStyle = '#e2e8f0';
-    ctx.fillRect(16, 28, 20, 2);
+    ctx.fillRect(ox + 16 + lunge, 28 + bob, 20, 2);
 
-    // Head
+    // Head + Helmet
     ctx.fillStyle = '#f59e0b';
-    ctx.fillRect(38, 12, 20, 16);
-    ctx.fillRect(52, 17, 9, 9); // snout
+    ctx.fillRect(ox + 38 + lunge, 12 + bob, 20, 16);
+    ctx.fillRect(ox + 52 + lunge, 17 + bob, 9, f === 7 ? 11 : 9);
     ctx.fillStyle = '#111827';
-    ctx.fillRect(58, 17, 4, 3); // nose
-    ctx.fillRect(47, 16, 3, 3); // eye
-    // Happy Tongue
+    ctx.fillRect(ox + 58 + lunge, 17 + bob, 4, 3);
+    ctx.fillRect(ox + 47 + lunge, 16 + bob, 3, 3);
     ctx.fillStyle = '#fb7185';
-    ctx.fillRect(53, 25, 4, 6);
+    ctx.fillRect(ox + 53 + lunge, 25 + bob, 4, f === 1 || f === 7 ? 7 : 5);
 
-    // Yellow Safety Helmet
     ctx.fillStyle = '#facc15';
-    ctx.fillRect(37, 4, 21, 9);
+    ctx.fillRect(ox + 37 + lunge, 4 + bob, 21, 9);
     ctx.fillStyle = '#fef08a';
-    ctx.fillRect(40, 5, 12, 3);
+    ctx.fillRect(ox + 40 + lunge, 5 + bob, 12, 3);
     ctx.fillStyle = '#eab308';
-    ctx.fillRect(36, 11, 24, 3); // brim
+    ctx.fillRect(ox + 36 + lunge, 11 + bob, 24, 3);
 
-    // Red Collar & ID Tag
+    // Collar + ID
     ctx.fillStyle = '#ef4444';
-    ctx.fillRect(37, 25, 6, 5);
+    ctx.fillRect(ox + 37 + lunge, 25 + bob, 6, 5);
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(38, 29, 5, 5);
+    ctx.fillRect(ox + 38 + lunge, 29 + bob, 5, 5);
 
-    // Khaki Paws / Legs
+    // Paws
     ctx.fillStyle = '#c2a673';
-    ctx.fillRect(13, 34, 7, 10);
-    ctx.fillRect(23, 34, 6, 10);
-    ctx.fillRect(36, 34, 7, 10);
+    ctx.fillRect(ox + 13 + paw, 34, 7, 10);
+    ctx.fillRect(ox + 23 - paw * 0.5, 34, 6, 10);
+    ctx.fillRect(ox + 36 - paw, 34, 7, 10);
     ctx.fillStyle = '#78350f';
-    ctx.fillRect(13, 42, 8, 4);
-    ctx.fillRect(23, 42, 7, 4);
-    ctx.fillRect(36, 42, 8, 4);
+    ctx.fillRect(ox + 13 + paw, 42, 8, 4);
+    ctx.fillRect(ox + 36 - paw, 42, 8, 4);
   });
 
   // Enemy: PM (50x78)
@@ -326,21 +447,18 @@ export function generateAllTextures(scene: Phaser.Scene): void {
     ctx.fillRect(14, 4, 22, 8);
     ctx.fillStyle = '#fde68a';
     ctx.fillRect(15, 12, 20, 15);
-    // Smug glasses
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(17, 16, 7, 4);
     ctx.fillRect(27, 16, 7, 4);
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(19, 17, 3, 2);
     ctx.fillRect(29, 17, 3, 2);
-    // Red Polo + White Tie
     ctx.fillStyle = '#dc2626';
     ctx.fillRect(11, 27, 28, 26);
     ctx.fillStyle = '#ef4444';
     ctx.fillRect(14, 28, 22, 6);
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(22, 28, 6, 18);
-    // Tablet in hand
     ctx.fillStyle = '#38bdf8';
     ctx.fillRect(36, 38, 11, 14);
     ctx.fillStyle = '#1e293b';
@@ -353,28 +471,23 @@ export function generateAllTextures(scene: Phaser.Scene): void {
 
   // Enemy: Jammed Printer (62x56)
   makeCanvasTex(scene, 'enemy_printer', 62, 56, (ctx) => {
-    // Jammed crumpled paper sticking out top
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(16, 4, 30, 14);
     ctx.fillStyle = '#cbd5e1';
     ctx.fillRect(20, 7, 18, 2);
     ctx.fillRect(22, 11, 14, 2);
-    // Printer body
     ctx.fillStyle = '#94a3b8';
     ctx.fillRect(6, 16, 50, 34);
     ctx.fillStyle = '#cbd5e1';
     ctx.fillRect(8, 18, 46, 10);
-    // Output slot
     ctx.fillStyle = '#334155';
     ctx.fillRect(14, 28, 34, 12);
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(18, 32, 26, 6);
-    // Error LED & LCD
     ctx.fillStyle = '#ef4444';
     ctx.fillRect(46, 20, 6, 6);
     ctx.fillStyle = '#22c55e';
     ctx.fillRect(12, 20, 12, 5);
-    // Rubber feet
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(10, 50, 10, 6);
     ctx.fillRect(42, 50, 10, 6);
@@ -382,26 +495,22 @@ export function generateAllTextures(scene: Phaser.Scene): void {
 
   // Enemy: Audit Knight (60x84)
   makeCanvasTex(scene, 'enemy_audit', 60, 84, (ctx) => {
-    // Helmet
     ctx.fillStyle = '#475569';
     ctx.fillRect(16, 6, 28, 20);
     ctx.fillStyle = '#64748b';
     ctx.fillRect(18, 8, 24, 6);
     ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(20, 15, 20, 4); // glowing visor
-    // Heavy Armor
+    ctx.fillRect(20, 15, 20, 4);
     ctx.fillStyle = '#475569';
     ctx.fillRect(12, 26, 36, 32);
     ctx.fillStyle = '#64748b';
     ctx.fillRect(16, 28, 28, 12);
-    // Security Shield with padlock icon
     ctx.fillStyle = '#eab308';
     ctx.fillRect(3, 26, 12, 34);
     ctx.fillStyle = '#fef08a';
     ctx.fillRect(5, 28, 8, 30);
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(7, 39, 4, 6);
-    // Legs & Greaves
     ctx.fillStyle = '#334155';
     ctx.fillRect(16, 58, 11, 22);
     ctx.fillRect(33, 58, 11, 22);
@@ -416,11 +525,9 @@ export function generateAllTextures(scene: Phaser.Scene): void {
     ctx.fillRect(8, 10, 36, 38);
     ctx.fillStyle = '#38bdf8';
     ctx.fillRect(12, 6, 28, 36);
-    // Ghostly ragged bottom
     ctx.fillRect(10, 42, 8, 10);
     ctx.fillRect(22, 42, 8, 12);
     ctx.fillRect(34, 42, 8, 10);
-    // Urgent Red Stamp + Eyes
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(17, 18, 6, 6);
     ctx.fillRect(29, 18, 6, 6);
@@ -440,7 +547,6 @@ export function generateAllTextures(scene: Phaser.Scene): void {
     ctx.fillStyle = '#334155';
     ctx.fillRect(20, 22, 108, 156);
 
-    // Top Dual Tape Reels
     for (const rx of [44, 104]) {
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(rx - 18, 30, 36, 36);
@@ -450,7 +556,6 @@ export function generateAllTextures(scene: Phaser.Scene): void {
       ctx.fillRect(rx - 4, 44, 8, 8);
     }
 
-    // Angry CRT Screen
     ctx.fillStyle = '#022c22';
     ctx.fillRect(28, 76, 92, 50);
     ctx.fillStyle = '#ef4444';
@@ -458,13 +563,11 @@ export function generateAllTextures(scene: Phaser.Scene): void {
     ctx.fillRect(88, 90, 18, 11);
     ctx.fillRect(50, 110, 48, 6);
 
-    // Blinkenlights panel
     for (let i = 0; i < 8; i++) {
       ctx.fillStyle = i % 2 === 0 ? '#f59e0b' : '#22c55e';
       ctx.fillRect(30 + i * 12, 136, 8, 8);
     }
 
-    // Cooling vents
     ctx.fillStyle = '#0f172a';
     for (let y = 152; y <= 170; y += 6) {
       ctx.fillRect(30, y, 88, 3);
@@ -474,14 +577,13 @@ export function generateAllTextures(scene: Phaser.Scene): void {
   // Soul Orb: Iced Americano (32x38)
   makeCanvasTex(scene, 'orb_coffee', 32, 38, (ctx) => {
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(18, 2, 4, 10); // straw
+    ctx.fillRect(18, 2, 4, 10);
     ctx.fillStyle = '#bae6fd';
-    ctx.fillRect(6, 10, 20, 5); // lid
+    ctx.fillRect(6, 10, 20, 5);
     ctx.fillStyle = '#451a03';
     ctx.fillRect(7, 15, 18, 20);
     ctx.fillStyle = '#78350f';
     ctx.fillRect(9, 16, 14, 8);
-    // Ice cubes
     ctx.fillStyle = '#e0f2fe';
     ctx.fillRect(10, 16, 5, 5);
     ctx.fillRect(17, 18, 5, 5);
@@ -518,7 +620,7 @@ export function generateAllTextures(scene: Phaser.Scene): void {
     ctx.fillStyle = '#eab308';
     ctx.fillRect(56, 12, 34, 5);
     ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(14, 8, 6, 5); // RJ45 plug
+    ctx.fillRect(14, 8, 6, 5);
   });
 
   makeCanvasTex(scene, 'hazard_drip', 16, 28, (ctx) => {
@@ -531,7 +633,6 @@ export function generateAllTextures(scene: Phaser.Scene): void {
 
   // Tileset (128x32)
   makeCanvasTex(scene, 'office_tiles', 128, 32, (ctx) => {
-    // 1: Old linoleum floor with bevel & grout
     ctx.fillStyle = '#475569';
     ctx.fillRect(0, 0, 32, 32);
     ctx.fillStyle = '#64748b';
@@ -540,14 +641,12 @@ export function generateAllTextures(scene: Phaser.Scene): void {
     ctx.fillRect(0, 0, 1, 32);
     ctx.fillRect(15, 6, 2, 26);
 
-    // 2: Subfloor concrete
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(32, 0, 32, 32);
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(35, 5, 11, 7);
     ctx.fillRect(50, 17, 10, 10);
 
-    // 3: File stack platform
     ctx.fillStyle = '#d6d3d1';
     ctx.fillRect(64, 0, 32, 10);
     ctx.fillStyle = '#f5f5f4';
@@ -559,7 +658,6 @@ export function generateAllTextures(scene: Phaser.Scene): void {
     ctx.fillStyle = '#3b82f6';
     ctx.fillRect(82, 13, 9, 3);
 
-    // 4: Overhead AC duct with warning stripes & rivets
     ctx.fillStyle = '#334155';
     ctx.fillRect(96, 0, 32, 32);
     ctx.fillStyle = '#475569';

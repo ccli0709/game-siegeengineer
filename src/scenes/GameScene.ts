@@ -221,11 +221,49 @@ export class GameScene extends Phaser.Scene {
   private drawOldOfficeBackdrop(worldW: number, worldH: number): void {
     this.add.rectangle(worldW / 2, worldH / 2, worldW, worldH, 0x1e293b).setDepth(-10);
 
-    // Repeating weathered office wall panels, flickering fluorescent tubes & Kuso posters
+    // Repeating weathered office wall panels, randomized industrial plant silhouettes, flickering lights & Kuso posters
     for (let x = 120; x < worldW; x += 280) {
-      // Wall window / grime patch
-      this.add.rectangle(x, 220, 140, 110, 0x0f172a, 0.7).setDepth(-8);
-      this.add.rectangle(x, 220, 132, 102, 0x1e293b, 0.4).setDepth(-7);
+      // Window frame + polluted industrial sky
+      this.add.rectangle(x, 220, 152, 118, 0x334155).setDepth(-9);
+      this.add.rectangle(x, 198, 140, 66, 0x475569).setDepth(-8);
+      this.add.rectangle(x, 248, 140, 44, 0x9a3412, 0.72).setDepth(-8);
+
+      // Randomized industrial factory roofs & smokestack silhouettes
+      const stackCount = Phaser.Math.Between(1, 3);
+      for (let s = 0; s < stackCount; s++) {
+        const sx = x - 50 + s * 42 + Phaser.Math.Between(-8, 8);
+        const sh = Phaser.Math.Between(36, 62);
+        const sw = Phaser.Math.Between(10, 16);
+        this.add.rectangle(sx, 272 - sh / 2, sw, sh, 0x0f172a).setDepth(-7);
+        this.add.rectangle(sx, 272 - sh + 4, sw + 2, 3, 0xef4444, 0.75).setDepth(-7);
+        this.add.circle(sx + Phaser.Math.Between(2, 10), 272 - sh - 8, Phaser.Math.Between(5, 9), 0x94a3b8, 0.38).setDepth(-7);
+      }
+
+      // Randomized factory roof silhouette (sawtooth, pitched, or flat furnace hall)
+      const roofStyle = Phaser.Math.Between(0, 2);
+      const rx = x + Phaser.Math.Between(-18, 22);
+      const rw = Phaser.Math.Between(44, 72);
+      const rh = Phaser.Math.Between(22, 34);
+      this.add.rectangle(rx, 272 - rh / 2, rw, rh, 0x020617).setDepth(-7);
+      if (roofStyle === 0) {
+        // Sawtooth factory roof
+        for (let t = 0; t < 3; t++) {
+          const tx = rx - rw / 2 + 8 + t * (rw / 3);
+          this.add.triangle(tx, 272 - rh, 0, 10, 14, 10, 14, 0, 0x020617).setDepth(-7);
+        }
+      } else if (roofStyle === 1) {
+        // Pitched gable roof
+        this.add.triangle(rx, 272 - rh - 6, -rw / 2, 12, rw / 2, 12, 0, 0, 0x020617).setDepth(-7);
+      } else {
+        // Gantry crane silhouette
+        this.add.rectangle(rx, 272 - rh - 10, rw * 0.8, 4, 0x0f172a).setDepth(-7);
+        this.add.rectangle(rx - rw * 0.25, 272 - rh - 2, 4, 18, 0x0f172a).setDepth(-7);
+      }
+
+      // Window mullions & dusty glass tint
+      this.add.rectangle(x, 220, 140, 110, 0x0f172a, 0.18).setDepth(-6);
+      this.add.rectangle(x, 220, 4, 110, 0x334155).setDepth(-6);
+      this.add.rectangle(x, 220, 140, 4, 0x334155).setDepth(-6);
       // Flickering ceiling light
       const tube = this.add.rectangle(x, 40, 90, 8, 0xe2e8f0, 0.7).setDepth(-6);
       if (x % 560 === 120) {
@@ -413,8 +451,8 @@ export class GameScene extends Phaser.Scene {
   private startBossFight(bx: number, by: number): void {
     this.bossTriggered = true;
     SoundSynth.bossAlarm();
+    // Keep camera bounds continuous; only clamp player inside arena
     this.physics.world.setBounds(this.bossMinX, 0, this.bossMaxX - this.bossMinX, 576);
-    this.cameras.main.setBounds(this.bossMinX, 0, this.bossMaxX - this.bossMinX, 576);
     this.bossEntity = this.spawnEnemy('boss_mainframe', bx, by);
     this.events.emit('boss_started', this.bossEntity);
   }
@@ -431,12 +469,10 @@ export class GameScene extends Phaser.Scene {
         if (this.currentLock.waveIndex < this.currentLock.waves.length) {
           this.spawnLockWave(this.currentLock);
         } else {
-          // Lock zone cleared! Unlock camera & show Oracle 3-choice
+          // Ambush cleared! Show Oracle 3-choice seamlessly
           this.currentLock.active = false;
           this.currentLock.cleared = true;
           this.currentLock = null;
-          this.physics.world.setBounds(0, 0, 4480, 576);
-          this.cameras.main.setBounds(0, 0, 4480, 576);
           this.presentOracleChoices();
         }
       }
@@ -447,9 +483,7 @@ export class GameScene extends Phaser.Scene {
       if (!lz.cleared && !lz.active && this.player.x >= lz.triggerX) {
         lz.active = true;
         this.currentLock = lz;
-        this.physics.world.setBounds(lz.minX, 0, lz.maxX - lz.minX, 576);
-        this.cameras.main.setBounds(lz.minX, 0, lz.maxX - lz.minX, 576);
-        this.player.showFloatingText('⚠ 緊急鎖屏清怪!', '#fbbf24');
+        this.player.showFloatingText('⚠ 緊急派工突襲!', '#fbbf24');
         this.spawnLockWave(lz);
         break;
       }

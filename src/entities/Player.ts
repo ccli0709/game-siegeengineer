@@ -42,6 +42,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private comboStep = 0;
   private comboResetAt = 0;
   private lastAfterimageAt = 0;
+  private attackAnimUntil = 0;
 
   // Input keys
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -76,8 +77,36 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     this.setCollideWorldBounds(true);
     this.setDepth(10);
+    this.registerAnimations();
     this.applyFormBody('human');
     this.bindKeys();
+  }
+
+  private registerAnimations(): void {
+    const anims = this.scene.anims;
+    const ensure = (key: string, tex: string, frames: number[], frameRate: number, repeat = -1) => {
+      if (anims.exists(key)) return;
+      anims.create({
+        key,
+        frames: frames.map((frame) => ({ key: tex, frame })),
+        frameRate,
+        repeat,
+      });
+    };
+
+    ensure('human_idle', 'form_human', [0, 1], 4);
+    ensure('human_run', 'form_human', [2, 3, 4, 5], 9);
+    ensure('human_jump', 'form_human', [6, 7], 6);
+    ensure('human_attack', 'form_human', [8, 9], 12, 0);
+    ensure('human_crawl', 'form_human', [10, 11], 7);
+
+    for (const id of ['ox', 'horse', 'dog'] as const) {
+      const tex = `form_${id}`;
+      ensure(`${id}_idle`, tex, [0, 1], 4);
+      ensure(`${id}_run`, tex, [2, 3, 4, 5], id === 'horse' ? 11 : 8);
+      ensure(`${id}_jump`, tex, [2, 4], 5);
+      ensure(`${id}_attack`, tex, [6, 7], 11, 0);
+    }
   }
 
   get form(): FormConfig {
@@ -111,13 +140,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private applyFormBody(id: FormId): void {
     const cfg = FORMS[id];
     const body = this.body as Phaser.Physics.Arcade.Body;
-    const prevBottom = body.bottom || this.y + 24;
-    this.setTexture(`form_${id}`);
+    const prevBottom = body.bottom || this.y + 42;
+    this.setTexture(`form_${id}`, 0);
     body.setSize(cfg.width, cfg.height);
     body.setOffset((this.width - cfg.width) / 2, this.height - cfg.height);
     if (prevBottom > 0) {
       this.y = prevBottom - this.height / 2;
     }
+    this.play(`${id}_idle`, true);
   }
 
   public switchForm(target: FormId): boolean {
@@ -287,20 +317,18 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     if (time < this.hurtUntil) return;
 
-    // Crouch (Human form can duck to 46px height to pass under low ducts)
+    // Crouch (Human form kneels & crawls at 48px height to pass under low ducts)
     const onGround = body.blocked.down || body.touching.down;
     if (this.formId === 'human' && down && onGround) {
       if (!this.isCrouching) {
         this.isCrouching = true;
-        body.setSize(44, 46);
-        body.setOffset((this.width - 44) / 2, this.height - 46);
-        this.setCrop(0, 26, 56, 58);
+        body.setSize(56, 48);
+        body.setOffset((this.width - 56) / 2, this.height - 48);
       }
     } else if (this.isCrouching) {
       const blockedByCeiling = this.hasCeilingAbove?.(this.x, body.bottom, FORMS.human.height);
       if (!blockedByCeiling) {
         this.isCrouching = false;
-        this.setCrop();
         this.applyFormBody(this.formId);
       }
     }
@@ -351,7 +379,42 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.performSpecial(time);
     }
 
+    this.updateAnimation(time, onGround, Math.abs(body.velocity.x) > 10);
     this.isSlowed = false;
+  }
+
+  private updateAnimation(time: number, onGround: boolean, isMoving: boolean): void {
+    if (this.formId === 'human' && this.isCrouching) {
+      if (isMoving) {
+        this.play('human_crawl', true);
+      } else {
+        this.anims.stop();
+        this.setFrame(10);
+      }
+      return;
+    }
+
+    if (time < this.attackAnimUntil) {
+      this.play(`${this.formId}_attack`, true);
+      return;
+    }
+
+    if (!onGround) {
+      if (this.formId === 'human') {
+        const body = this.body as Phaser.Physics.Arcade.Body;
+        this.anims.stop();
+        this.setFrame(body.velocity.y < 0 ? 6 : 7);
+      } else {
+        this.play(`${this.formId}_jump`, true);
+      }
+      return;
+    }
+
+    if (isMoving) {
+      this.play(`${this.formId}_run`, true);
+    } else {
+      this.play(`${this.formId}_idle`, true);
+    }
   }
 
   private performDash(time: number): void {
@@ -385,6 +448,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.comboStep = (this.comboStep + 1) % 3;
     this.comboResetAt = time + 550;
     this.attackCooldownUntil = time + this.form.attackCooldownMs;
+    this.attackAnimUntil = time + 220;
 
     const comboMult = this.comboStep === 2 ? 1.35 : 1.0;
     const dmg = this.godMode
@@ -506,7 +570,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   private spawnAfterimage(): void {
-    const ghost = this.scene.add.image(this.x, this.y, this.texture.key);
+    const frameName = this.anims.currentFrame?.textureFrame ?? 0;
+    const ghost = this.scene.add.image(this.x, this.y, this.texture.key, frameName);
     ghost.setFlipX(this.flipX);
     ghost.setAlpha(0.45);
     ghost.setTint(this.form.accentColor);
