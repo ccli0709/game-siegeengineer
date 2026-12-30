@@ -38,13 +38,13 @@ export class TitleScene extends Phaser.Scene {
 
     // Showcase sprites (Human + 3 Beasts)
     const forms = [
-      { key: 'form_human', label: '1: 工程師', x: width / 2 - 180 },
-      { key: 'form_ox', label: '2: 蠻牛(破甲)', x: width / 2 - 60 },
-      { key: 'form_horse', label: '3: 駿馬(極速)', x: width / 2 + 65 },
-      { key: 'form_dog', label: '4: 忠犬(低身)', x: width / 2 + 185 },
+      { key: 'creeper_human', scale: 0.62, label: '1: 工程師', x: width / 2 - 180 },
+      { key: 'form_ox', scale: 1.3, label: '2: 蠻牛(破甲)', x: width / 2 - 60 },
+      { key: 'form_horse', scale: 1.3, label: '3: 駿馬(極速)', x: width / 2 + 65 },
+      { key: 'form_dog', scale: 1.3, label: '4: 忠犬(低身)', x: width / 2 + 185 },
     ];
     for (const f of forms) {
-      this.add.image(f.x, 225, f.key).setScale(1.3);
+      this.add.image(f.x, 225, f.key, 0).setScale(f.scale);
       this.add
         .text(f.x, 275, f.label, {
           fontSize: '13px',

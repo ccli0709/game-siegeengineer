@@ -1,0 +1,91 @@
+{
+  "meta": {
+    "image": "creeper_man_spritesheet.png",
+    "size": {
+      "w": 1737,
+      "h": 448
+    },
+    "padding": 4,
+    "pivotRule": "bottom-center (feet anchor)"
+  },
+  "frames": {
+    "atk_01_ready": {
+      "frame": {
+        "x": 4,
+        "y": 4,
+        "w": 175,
+        "h": 440
+      },
+      "pivot": {
+        "x": 0.36,
+        "y": 1.0
+      },
+      "durationMs": 90
+    },
+    "atk_02_anticipation": {
+      "frame": {
+        "x": 183,
+        "y": 4,
+        "w": 428,
+        "h": 440
+      },
+      "pivot": {
+        "x": 0.7453,
+        "y": 1.0
+      },
+      "durationMs": 90
+    },
+    "atk_03_lunge": {
+      "frame": {
+        "x": 615,
+        "y": 4,
+        "w": 293,
+        "h": 440
+      },
+      "pivot": {
+        "x": 0.5563,
+        "y": 1.0
+      },
+      "durationMs": 40
+    },
+    "atk_04_impact": {
+      "frame": {
+        "x": 912,
+        "y": 4,
+        "w": 267,
+        "h": 440
+      },
+      "pivot": {
+        "x": 0.2809,
+        "y": 1.0
+      },
+      "durationMs": 120
+    },
+    "atk_05_followthrough": {
+      "frame": {
+        "x": 1183,
+        "y": 4,
+        "w": 281,
+        "h": 440
+      },
+      "pivot": {
+        "x": 0.3594,
+        "y": 1.0
+      },
+      "durationMs": 80
+    },
+    "atk_06_recovery": {
+      "frame": {
+        "x": 1468,
+        "y": 4,
+        "w": 265,
+        "h": 440
+      },
+      "pivot": {
+        "x": 0.3208,
+        "y": 1.0
+      },
+      "durationMs": 100
+    }
+  }
+}

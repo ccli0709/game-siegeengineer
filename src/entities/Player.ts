@@ -43,6 +43,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private comboResetAt = 0;
   private lastAfterimageAt = 0;
   private attackAnimUntil = 0;
+  private specialAnimUntil = 0;
+  private readonly humanScale = 0.5;
 
   // Input keys
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -71,7 +73,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   public onSwapShockwave?: (x: number, y: number, damage: number) => void;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
-    super(scene, x, y, 'form_human');
+    super(scene, x, y, 'creeper_human', 0);
     scene.add.existing(this);
     scene.physics.add.existing(this);
 
@@ -94,11 +96,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       });
     };
 
-    ensure('human_idle', 'form_human', [0, 1], 4);
-    ensure('human_run', 'form_human', [2, 3, 4, 5], 9);
-    ensure('human_jump', 'form_human', [6, 7], 6);
-    ensure('human_attack', 'form_human', [8, 9], 12, 0);
-    ensure('human_crawl', 'form_human', [10, 11], 7);
+    const range = (start: number, count: number) => Array.from({ length: count }, (_, i) => start + i);
+    ensure('human_idle', 'creeper_human', range(0, 12), 10);
+    ensure('human_run', 'creeper_human', range(12, 12), 16);
+    ensure('human_jump', 'creeper_human', range(24, 12), 14, 0);
+    ensure('human_attack', 'creeper_human', range(38, 8), 28, 0);
+    ensure('human_hurt', 'creeper_human', range(48, 12), 24, 0);
+    ensure('human_ult', 'creeper_human', range(60, 12), 24, 0);
+    ensure('human_transform', 'creeper_human', range(72, 12), 24, 0);
 
     for (const id of ['ox', 'horse', 'dog'] as const) {
       const tex = `form_${id}`;
@@ -141,11 +146,21 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const cfg = FORMS[id];
     const body = this.body as Phaser.Physics.Arcade.Body;
     const prevBottom = body.bottom || this.y + 56;
-    this.setTexture(`form_${id}`, 0);
-    body.setSize(cfg.width, cfg.height);
-    body.setOffset((this.width - cfg.width) / 2, this.height - cfg.height);
+    if (id === 'human') {
+      this.setTexture('creeper_human', 0);
+      this.setScale(this.humanScale);
+      const texW = cfg.width / this.humanScale;
+      const texH = cfg.height / this.humanScale;
+      body.setSize(texW, texH);
+      body.setOffset((this.width - texW) / 2, this.height - texH - 12);
+    } else {
+      this.setTexture(`form_${id}`, 0);
+      this.setScale(1);
+      body.setSize(cfg.width, cfg.height);
+      body.setOffset((this.width - cfg.width) / 2, this.height - cfg.height);
+    }
     if (prevBottom > 0) {
-      this.y = prevBottom - this.height / 2;
+      this.y = prevBottom - this.displayHeight / 2;
     }
     this.play(`${id}_idle`, true);
   }
@@ -315,15 +330,21 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       return;
     }
 
-    if (time < this.hurtUntil) return;
+    if (time < this.hurtUntil) {
+      if (this.formId === 'human') this.play('human_hurt', true);
+      return;
+    }
 
     // Crouch (Human form kneels & crawls at 48px height to pass under low ducts)
     const onGround = body.blocked.down || body.touching.down;
     if (this.formId === 'human' && down && onGround) {
       if (!this.isCrouching) {
         this.isCrouching = true;
-        body.setSize(68, 48);
-        body.setOffset((this.width - 68) / 2, this.height - 48);
+        this.setScale(this.humanScale, this.humanScale * 0.5);
+        const texW = 68 / this.humanScale;
+        const texH = 48 / (this.humanScale * 0.5);
+        body.setSize(texW, texH);
+        body.setOffset((this.width - texW) / 2, this.height - texH - 12);
       }
     } else if (this.isCrouching) {
       const blockedByCeiling = this.hasCeilingAbove?.(this.x, body.bottom, FORMS.human.height);
@@ -386,11 +407,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private updateAnimation(time: number, onGround: boolean, isMoving: boolean): void {
     if (this.formId === 'human' && this.isCrouching) {
       if (isMoving) {
-        this.play('human_crawl', true);
+        this.play('human_run', true);
       } else {
-        this.anims.stop();
-        this.setFrame(10);
+        this.play('human_idle', true);
       }
+      return;
+    }
+
+    if (this.formId === 'human' && time < this.specialAnimUntil) {
+      this.play('human_ult', true);
       return;
     }
 
@@ -403,7 +428,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       if (this.formId === 'human') {
         const body = this.body as Phaser.Physics.Arcade.Body;
         this.anims.stop();
-        this.setFrame(body.velocity.y < 0 ? 6 : 7);
+        // Map vertical velocity to jump rise (27..29), apex (30), or fall (31..33)
+        const vy = body.velocity.y;
+        const frame = vy < -180 ? 28 : vy < 60 ? 30 : 32;
+        this.setFrame(frame);
       } else {
         this.play(`${this.formId}_jump`, true);
       }
@@ -494,6 +522,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     if (this.formId === 'human') {
       // 滑椅閃避: quick backward/forward chair slide + brief invuln
+      this.specialAnimUntil = time + 320;
       this.performDash(time);
       this.showFloatingText('滑椅閃避!', '#93c5fd');
       return;
@@ -572,6 +601,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private spawnAfterimage(): void {
     const frameName = this.anims.currentFrame?.textureFrame ?? 0;
     const ghost = this.scene.add.image(this.x, this.y, this.texture.key, frameName);
+    ghost.setScale(this.scaleX, this.scaleY);
     ghost.setFlipX(this.flipX);
     ghost.setAlpha(0.45);
     ghost.setTint(this.form.accentColor);
