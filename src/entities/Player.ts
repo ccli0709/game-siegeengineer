@@ -28,6 +28,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   public oracleMods: OracleModifiers = createDefaultModifiers();
 
   public isCrouching = false;
+  public isTransforming = false;
   public isSlowed = false;
   public dropThroughUntil = 0;
   public hasCeilingAbove?: (x: number, bottomY: number, targetHeight: number) => boolean;
@@ -69,6 +70,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   public onAttack?: (evt: AttackHitboxEvent) => void;
   public onTransform?: (newForm: FormId, oldForm: FormId) => void;
+  public onTransformStart?: () => void;
+  public onTransformEnd?: () => void;
   public onKuaiKuaiTrigger?: (x: number, y: number) => void;
   public onSwapShockwave?: (x: number, y: number, damage: number) => void;
 
@@ -97,13 +100,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     };
 
     const range = (start: number, count: number) => Array.from({ length: count }, (_, i) => start + i);
-    ensure('human_idle', 'creeper_human', range(0, 12), 10);
-    ensure('human_run', 'creeper_human', range(12, 12), 16);
-    ensure('human_jump', 'creeper_human', range(24, 12), 14, 0);
-    ensure('human_attack', 'creeper_human', range(38, 8), 28, 0);
-    ensure('human_hurt', 'creeper_human', range(48, 12), 24, 0);
-    ensure('human_ult', 'creeper_human', range(60, 12), 24, 0);
-    ensure('human_transform', 'creeper_human', range(72, 12), 24, 0);
+    ensure('human_idle', 'creeper_human', range(0, 6), 7);
+    ensure('human_run', 'creeper_human', range(6, 6), 11);
+    ensure('human_jump', 'creeper_human', range(12, 6), 10, 0);
+    ensure('human_attack', 'creeper_human', range(18, 6), 18, 0);
+    ensure('human_hurt', 'creeper_human', range(24, 6), 14, 0);
+    ensure('human_ult', 'creeper_human', range(30, 6), 14, 0);
+    ensure('human_transform', 'creeper_human', range(36, 6), 14, 0);
+    ensure('human_transform_intro', 'creeper_human', range(36, 4), 8, 0);
+    ensure('human_transform_outro', 'creeper_human', [39, 38, 37, 36], 8, 0);
 
     for (const id of ['ox', 'horse', 'dog'] as const) {
       const tex = `form_${id}`;
@@ -166,7 +171,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   public switchForm(target: FormId): boolean {
-    if (target === this.formId) return false;
+    if (this.isTransforming || target === this.formId) return false;
+    if (this.formId !== 'human' && target !== 'human') {
+      this.showFloatingText('需先變回人形!', '#fbbf24');
+      return false;
+    }
     if (target !== 'human' && this.formId === 'human' && this.soul < 15) {
       this.showFloatingText('獸魂不足!', '#ef4444');
       return false;
@@ -187,22 +196,46 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     const oldForm = this.formId;
-    this.formId = target;
+    const prevBottom = body.bottom || this.y + 56;
+    this.isTransforming = true;
     this.isCrouching = false;
-    this.applyFormBody(target);
-    SoundSynth.transform();
 
-    // Transform burst
-    this.scene.cameras.main.shake(90, 0.004);
-    this.setTintFill(0xffffff);
-    this.scene.time.delayedCall(90, () => this.clearTint());
-
-    if (this.oracleMods.swapShockwaveDamage > 0) {
-      this.onSwapShockwave?.(this.x, this.y, this.oracleMods.swapShockwaveDamage);
+    // Show Creeper engineer transform first 4 frames (forward into beast, reversed back to human)
+    const isDetransform = target === 'human';
+    const animKey = isDetransform ? 'human_transform_outro' : 'human_transform_intro';
+    this.setTexture('creeper_human', isDetransform ? 39 : 36);
+    this.setScale(this.humanScale);
+    if (prevBottom > 0) {
+      this.y = prevBottom - this.displayHeight / 2;
     }
+    SoundSynth.transform();
+    this.play(animKey, true);
 
-    this.showFloatingText(FORMS[target].name, '#60a5fa');
-    this.onTransform?.(target, oldForm);
+    let finished = false;
+    const finishTransform = () => {
+      if (finished) return;
+      finished = true;
+      this.isTransforming = false;
+      this.formId = target;
+      this.applyFormBody(target);
+
+      // Transform burst
+      this.scene.cameras.main.shake(90, 0.004);
+      this.setTintFill(0xffffff);
+      this.scene.time.delayedCall(90, () => this.clearTint());
+
+      if (this.oracleMods.swapShockwaveDamage > 0) {
+        this.onSwapShockwave?.(this.x, this.y, this.oracleMods.swapShockwaveDamage);
+      }
+
+      this.showFloatingText(FORMS[target].name, '#60a5fa');
+      this.onTransformEnd?.();
+      this.onTransform?.(target, oldForm);
+    };
+
+    this.onTransformStart?.();
+    this.once(Phaser.Animations.Events.ANIMATION_COMPLETE_KEY + animKey, finishTransform);
+    this.scene.time.delayedCall(560, finishTransform);
     return true;
   }
 
@@ -237,11 +270,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.hurtUntil = now + 180;
     SoundSynth.hurt();
 
-    // Knockback unless Ox
+    // Horizontal knockback only unless Ox (no upward hop)
     const body = this.body as Phaser.Physics.Arcade.Body;
     if (this.formId !== 'ox') {
       const dir = this.x >= sourceX ? 1 : -1;
-      body.setVelocity(dir * 220, -240);
+      body.setVelocityX(dir * 220);
     }
 
     this.setTint(0xef4444);
@@ -260,6 +293,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   public update(time: number, delta: number): void {
+    if (this.isTransforming) return;
     const body = this.body as Phaser.Physics.Arcade.Body;
     const dtSec = delta / 1000;
 
@@ -280,12 +314,22 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     else if (Phaser.Input.Keyboard.JustDown(this.key3)) this.switchForm('horse');
     else if (Phaser.Input.Keyboard.JustDown(this.key4)) this.switchForm('dog');
     else if (Phaser.Input.Keyboard.JustDown(this.keyE)) {
-      const idx = (FORM_ORDER.indexOf(this.formId) + 1) % FORM_ORDER.length;
-      this.switchForm(FORM_ORDER[idx]);
+      if (this.formId !== 'human') {
+        this.switchForm('human');
+      } else {
+        const idx = (FORM_ORDER.indexOf(this.formId) + 1) % FORM_ORDER.length;
+        this.switchForm(FORM_ORDER[idx]);
+      }
     } else if (Phaser.Input.Keyboard.JustDown(this.keyQ)) {
-      const idx = (FORM_ORDER.indexOf(this.formId) - 1 + FORM_ORDER.length) % FORM_ORDER.length;
-      this.switchForm(FORM_ORDER[idx]);
+      if (this.formId !== 'human') {
+        this.switchForm('human');
+      } else {
+        const idx = (FORM_ORDER.indexOf(this.formId) - 1 + FORM_ORDER.length) % FORM_ORDER.length;
+        this.switchForm(FORM_ORDER[idx]);
+      }
     }
+
+    if (this.isTransforming) return;
 
     // Read directional & gamepad inputs
     const pad = this.scene.input.gamepad?.getPad(0);
@@ -428,9 +472,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       if (this.formId === 'human') {
         const body = this.body as Phaser.Physics.Arcade.Body;
         this.anims.stop();
-        // Map vertical velocity to jump rise (27..29), apex (30), or fall (31..33)
+        // Map vertical velocity to jump rise (14), apex (15), or fall (16)
         const vy = body.velocity.y;
-        const frame = vy < -180 ? 28 : vy < 60 ? 30 : 32;
+        const frame = vy < -180 ? 14 : vy < 60 ? 15 : 16;
         this.setFrame(frame);
       } else {
         this.play(`${this.formId}_jump`, true);

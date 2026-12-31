@@ -1,0 +1,172 @@
+{
+  "head": {
+    "file": "head.png",
+    "bbox": [
+      75,
+      164,
+      401,
+      429
+    ],
+    "pivot_global": [
+      248,
+      420
+    ],
+    "pivot_local": [
+      173,
+      256
+    ]
+  },
+  "torso": {
+    "file": "torso.png",
+    "bbox": [
+      108,
+      420,
+      395,
+      738
+    ],
+    "pivot_global": [
+      245,
+      650
+    ],
+    "pivot_local": [
+      137,
+      230
+    ]
+  },
+  "arm_back_upper": {
+    "file": "arm_back_upper.png",
+    "bbox": [
+      27,
+      448,
+      143,
+      597
+    ],
+    "pivot_global": [
+      122,
+      480
+    ],
+    "pivot_local": [
+      95,
+      32
+    ]
+  },
+  "arm_back_lower": {
+    "file": "arm_back_lower.png",
+    "bbox": [
+      27,
+      571,
+      115,
+      773
+    ],
+    "pivot_global": [
+      92,
+      585
+    ],
+    "pivot_local": [
+      65,
+      14
+    ]
+  },
+  "arm_front_upper": {
+    "file": "arm_front_upper.png",
+    "bbox": [
+      324,
+      453,
+      406,
+      605
+    ],
+    "pivot_global": [
+      342,
+      485
+    ],
+    "pivot_local": [
+      18,
+      32
+    ]
+  },
+  "arm_front_lower": {
+    "file": "arm_front_lower.png",
+    "bbox": [
+      350,
+      578,
+      439,
+      757
+    ],
+    "pivot_global": [
+      382,
+      592
+    ],
+    "pivot_local": [
+      32,
+      14
+    ]
+  },
+  "leg_back_upper": {
+    "file": "leg_back_upper.png",
+    "bbox": [
+      102,
+      660,
+      252,
+      866
+    ],
+    "pivot_global": [
+      182,
+      680
+    ],
+    "pivot_local": [
+      80,
+      20
+    ]
+  },
+  "leg_back_lower": {
+    "file": "leg_back_lower.png",
+    "bbox": [
+      83,
+      820,
+      220,
+      1049
+    ],
+    "pivot_global": [
+      158,
+      848
+    ],
+    "pivot_local": [
+      75,
+      28
+    ]
+  },
+  "leg_front_upper": {
+    "file": "leg_front_upper.png",
+    "bbox": [
+      242,
+      660,
+      359,
+      856
+    ],
+    "pivot_global": [
+      290,
+      680
+    ],
+    "pivot_local": [
+      48,
+      20
+    ]
+  },
+  "leg_front_lower": {
+    "file": "leg_front_lower.png",
+    "bbox": [
+      251,
+      804,
+      431,
+      1027
+    ],
+    "pivot_global": [
+      298,
+      838
+    ],
+    "pivot_local": [
+      47,
+      34
+    ]
+  }
+}

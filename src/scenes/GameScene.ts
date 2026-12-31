@@ -43,6 +43,8 @@ export class GameScene extends Phaser.Scene {
   private bossEntity: Enemy | null = null;
   private bossMinX = 3740;
   private bossMaxX = 4480;
+  private isTransformPaused = false;
+  private transformDim: Phaser.GameObjects.Rectangle | null = null;
 
   public stats: RunStats = {
     score: 0,
@@ -209,6 +211,42 @@ export class GameScene extends Phaser.Scene {
     this.player.onAttack = (evt) => this.handlePlayerAttack(evt);
     this.player.onTransform = (newForm) => {
       if (newForm !== 'human') this.stats.transformations += 1;
+    };
+    this.player.onTransformStart = () => {
+      this.isTransformPaused = true;
+      this.physics.world.pause();
+      for (const obj of this.enemies.getChildren()) {
+        (obj as Enemy).anims?.pause();
+      }
+      this.transformDim?.destroy();
+      const { width, height } = this.scale;
+      this.transformDim = this.add
+        .rectangle(0, 0, width, height, 0x000000, 0)
+        .setOrigin(0, 0)
+        .setScrollFactor(0)
+        .setDepth(9);
+      this.tweens.add({
+        targets: this.transformDim,
+        fillAlpha: 0.48,
+        duration: 80,
+      });
+    };
+    this.player.onTransformEnd = () => {
+      const dim = this.transformDim;
+      this.transformDim = null;
+      if (dim) {
+        this.tweens.add({
+          targets: dim,
+          fillAlpha: 0,
+          duration: 100,
+          onComplete: () => dim.destroy(),
+        });
+      }
+      for (const obj of this.enemies.getChildren()) {
+        (obj as Enemy).anims?.resume();
+      }
+      this.physics.world.resume();
+      this.isTransformPaused = false;
     };
     this.player.onKuaiKuaiTrigger = (x, y) => this.triggerKuaiKuaiStun(x, y);
     this.player.onSwapShockwave = (x, y, dmg) => this.triggerSwapShockwave(x, y, dmg);
@@ -672,7 +710,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number): void {
-    if (this.gameEnded) return;
+    if (this.gameEnded || this.isTransformPaused) return;
 
     this.player.update(time, delta);
     if (this.player.hp <= 0) {
